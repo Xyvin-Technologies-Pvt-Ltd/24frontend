@@ -115,6 +115,18 @@ export const useAddRSVP = () => {
   })
 }
 
+// Message RSVP members mutation (in-app + push notification)
+export const useNotifyRSVPMembers = () =>
+  useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string
+      payload: { user_ids?: string[]; select_all?: boolean; title?: string; message: string }
+    }) => eventService.notifyRSVPMembers(id, payload),
+  })
+
 // Mark attendance mutation
 export const useMarkAttendance = () => {
   const queryClient = useQueryClient()

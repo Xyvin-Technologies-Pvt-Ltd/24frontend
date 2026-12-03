@@ -14,8 +14,12 @@ import {
   TrendingUp,
   User,
   Loader2,
+  Plus,
 } from "lucide-react"
 import { ConfirmationModal } from "@/components/custom/confirmation-modal"
+import { CreateFeedModal } from "@/components/custom/feedManagement/create-feed-modal"
+import { ToastContainer } from "@/components/ui/toast"
+import { useToast } from "@/hooks/useToast"
 import { TopBar } from "@/components/custom/top-bar"
 import { ViewPostModal } from "@/components/custom/approvals/view-post-modal"
 import { Button } from "@/components/ui/button"
@@ -29,7 +33,25 @@ import {
 } from "@/hooks/usePosts"
 import type { Post } from "@/types/post"
 
+// Mirrors dashboard-sidebar: super admins see everything, others need the modify permission.
+// The backend still enforces feed_management_modify on POST /feeds.
+const canModifyFeeds = () => {
+  try {
+    const stored = localStorage.getItem("authUser")
+    if (!stored) return false
+    const user = JSON.parse(stored)
+    const role = (user.role || "").toLowerCase()
+    if (role === "super admin" || user.is_super_admin === true) return true
+    return Array.isArray(user.permissions) && user.permissions.includes("feed_management_modify")
+  } catch {
+    return false
+  }
+}
+
 export function FeedManagementPage() {
+  const [canModify] = useState(canModifyFeeds)
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const { toasts, removeToast, success, error: showError } = useToast()
   const [activeTab, setActiveTab] = useState<"all" | "leaderboard">("all")
   const [searchTerm, setSearchTerm] = useState("")
   const [currentPage, setCurrentPage] = useState(1)
@@ -105,7 +127,18 @@ export function FeedManagementPage() {
 
       <div className="flex-1 pt-[100px] pr-8 pb-8 pl-0 bg-gray-50 overflow-y-auto">
         <div className="mb-6 pl-5 md:pl-0">
-          <h1 className="text-[22px] font-medium text-[#161616] mb-4">Feed Management</h1>
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h1 className="text-[22px] font-medium text-[#161616]">Feed Management</h1>
+            {canModify && (
+              <Button
+                onClick={() => setShowCreateModal(true)}
+                className="flex items-center gap-2 rounded-full bg-black px-5 text-white hover:bg-gray-800"
+              >
+                <Plus className="h-4 w-4" />
+                Create Feed
+              </Button>
+            )}
+          </div>
           
           {/* Tab Navigation */}
           <div className="flex items-center gap-8 mb-6 border-b border-gray-200">
@@ -672,6 +705,21 @@ export function FeedManagementPage() {
         cancelText="Cancel"
         disabled={deletePostMutation.isPending}
       />
+
+      {canModify && (
+        <CreateFeedModal
+          isOpen={showCreateModal}
+          onClose={() => setShowCreateModal(false)}
+          onSuccess={(message) => {
+            success("Success", message)
+            setActiveTab("all")
+            setCurrentPage(1)
+          }}
+          onError={(message) => showError("Error", message)}
+        />
+      )}
+
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   )
 }

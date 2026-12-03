@@ -33,6 +33,19 @@ export interface PostsQueryParams {
     approved_date_to?: string;
 }
 
+export interface CreatePostData {
+    type: 'image' | 'video';
+    content: string;
+    media?: string;
+    status?: 'approved' | 'pending';
+}
+
+export interface CreatePostResponse {
+    status: number;
+    message: string;
+    data: Post;
+}
+
 export interface PostsResponse {
     status: number;
     message: string;

@@ -123,6 +123,9 @@ export function RoleManagementPage() {
       'financial_programmes_management': 'Financial Programmes',
       'feed_management': 'Feed Management',
       'feedback_management': 'Feedback',
+      'associations_management': 'Associations',
+      'communities_management': 'Communities',
+      'green_kerala_management': 'Clean Green Keralam',
       'app_settings_management': 'Application Settings'
     }
 

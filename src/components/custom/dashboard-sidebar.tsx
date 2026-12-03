@@ -13,9 +13,11 @@ import {
   Image,
   BriefcaseBusiness,
   Building2,
+  UsersRound,
+  Leaf,
 } from "lucide-react"
 
-type Page = "dashboard" | "user-management" | "user-profile" | "job-providers" | "associations" | "content-management" | "events" | "promotions" | "resources" | "campaigns" | "notifications" | "surveys" | "voting" | "financial-programmes" | "feed-management" | "feedback" | "levels" | "approvals" | "approval-posts" | "approval-campaigns" | "approval-jobs" | "settings" | "role-management" | "admin-management" | "app-settings"
+type Page = "dashboard" | "user-management" | "user-profile" | "job-providers" | "associations" | "communities" | "green-kerala" | "green-kerala-overview" | "green-kerala-drives" | "green-kerala-spot-reports" | "green-kerala-kit" | "content-management" | "events" | "promotions" | "resources" | "campaigns" | "notifications" | "surveys" | "voting" | "financial-programmes" | "feed-management" | "feedback" | "levels" | "approvals" | "approval-posts" | "approval-campaigns" | "approval-jobs" | "settings" | "role-management" | "admin-management" | "app-settings"
 
 interface DashboardSidebarProps {
   currentPage?: Page
@@ -54,6 +56,16 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
   ].includes(currentPage)
 
   const isContentManagementExpanded = expandedItems.includes("content-management")
+
+  const isGreenKeralaActive = [
+    "green-kerala",
+    "green-kerala-overview",
+    "green-kerala-drives",
+    "green-kerala-spot-reports",
+    "green-kerala-kit"
+  ].includes(currentPage)
+
+  const isGreenKeralaExpanded = expandedItems.includes("green-kerala") || isGreenKeralaActive
 
   const isApprovalsActive = [
     "approvals",
@@ -116,6 +128,8 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
 
   const showFinancialProgrammes = hasPermission("financial_programmes_management")
   const showAssociations = hasPermission("associations_management")
+  const showCommunities = hasPermission("communities_management")
+  const showGreenKerala = hasPermission("green_kerala_management")
   const showFeedManagement = hasPermission("feed_management")
   const showLevels = hasPermission("levels_management")
   const showPostApprovals = hasPermission("post_approvals")
@@ -263,6 +277,60 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
             variant={currentPage === "associations" ? "active" : "default"}
             onClick={() => handleNavigation("associations")}
           />
+        )}
+
+        {showCommunities && (
+          <NavigationItem
+            icon={<UsersRound className="w-6 h-6 text-gray-800" />}
+            label="Communities"
+            badge="New"
+            variant={currentPage === "communities" ? "active" : "default"}
+            onClick={() => handleNavigation("communities")}
+          />
+        )}
+
+        {showGreenKerala && (
+          <NavigationItem
+            icon={<Leaf className="w-6 h-6 text-[#2AA65A]" />}
+            label="Clean Green Keralam"
+            variant={isGreenKeralaActive ? "active" : "default"}
+            expandable
+            expanded={isGreenKeralaExpanded}
+            onClick={() => {
+              if (!isGreenKeralaActive) handleNavigation("green-kerala-overview")
+              toggleExpanded("green-kerala")
+            }}
+            onExpandToggle={() => toggleExpanded("green-kerala")}
+          />
+        )}
+
+        {showGreenKerala && isGreenKeralaExpanded && (
+          <div className="ml-8 flex flex-col gap-1 mt-2">
+            <NavigationItem
+              label="Overview"
+              variant={currentPage === "green-kerala-overview" ? "active" : "default"}
+              size="sm"
+              onClick={() => handleNavigation("green-kerala-overview")}
+            />
+            <NavigationItem
+              label="Drives"
+              variant={currentPage === "green-kerala-drives" ? "active" : "default"}
+              size="sm"
+              onClick={() => handleNavigation("green-kerala-drives")}
+            />
+            <NavigationItem
+              label="Spot Reports"
+              variant={currentPage === "green-kerala-spot-reports" ? "active" : "default"}
+              size="sm"
+              onClick={() => handleNavigation("green-kerala-spot-reports")}
+            />
+            <NavigationItem
+              label="Drive Kit"
+              variant={currentPage === "green-kerala-kit" ? "active" : "default"}
+              size="sm"
+              onClick={() => handleNavigation("green-kerala-kit")}
+            />
+          </div>
         )}
 
         {showFeedManagement && (
