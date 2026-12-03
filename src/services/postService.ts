@@ -6,6 +6,8 @@ import type {
   PostAnalyticsResponse,
   PostAnalyticsWithoutPendingResponse,
   FeedLeaderboardResponse,
+  CreatePostData,
+  CreatePostResponse,
 } from '@/types/post';
 
 export const postService = {
@@ -26,6 +28,11 @@ export const postService = {
 
   getFeedAnalyticsWithoutPending: async (): Promise<PostAnalyticsWithoutPendingResponse> => {
     const response = await api.get('/feeds/analytics/without-pending');
+    return response.data;
+  },
+
+  createPost: async (data: CreatePostData): Promise<CreatePostResponse> => {
+    const response = await api.post('/feeds', data);
     return response.data;
   },
 

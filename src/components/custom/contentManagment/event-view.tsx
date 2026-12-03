@@ -13,7 +13,8 @@ import { EditFolderModal } from "@/components/custom/contentManagment/edit-folde
 import { UploadMediaModal } from "@/components/custom/contentManagment/upload-media-modal"
 import { ConfirmationModal } from "@/components/custom/confirmation-modal"
 import { ToastContainer } from "@/components/ui/toast"
-import { useEvent } from "@/hooks/useEvents"
+import { NotifyRsvpModal } from "@/components/custom/contentManagment/notify-rsvp-modal"
+import { useEvent, useNotifyRSVPMembers } from "@/hooks/useEvents"
 import { useToast } from "@/hooks/useToast"
 import {
   useFoldersByEventId,
@@ -37,6 +38,7 @@ import {
   Loader2,
   Edit,
   Trash2,
+  Send,
 } from "lucide-react"
 
 // Helper function to safely get English text from multilingual fields
@@ -78,6 +80,10 @@ export function EventView({ onBack, eventId }: EventViewProps) {
   const [activeTab, setActiveTab] = useState("guests-list")
   const [searchTerm, setSearchTerm] = useState("")
   const [currentPage, setCurrentPage] = useState(1)
+  // RSVP list → select members and message them
+  const [selectedRsvpIds, setSelectedRsvpIds] = useState<Set<string>>(new Set())
+  const [isNotifyOpen, setIsNotifyOpen] = useState(false)
+  const notifyMutation = useNotifyRSVPMembers()
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [selectedFolder, setSelectedFolder] = useState<{ id: string, name: string } | null>(null)
   const [isAddFolderModalOpen, setIsAddFolderModalOpen] = useState(false)
@@ -130,6 +136,11 @@ export function EventView({ onBack, eventId }: EventViewProps) {
   useEffect(() => {
     setCurrentPage(1)
   }, [activeTab, searchTerm])
+
+  // Selection only applies to the RSVP list
+  useEffect(() => {
+    setSelectedRsvpIds(new Set())
+  }, [activeTab])
 
   // NOW WE CAN HAVE CONDITIONAL LOGIC AND EARLY RETURNS
   const eventData = eventResponse?.data
@@ -374,6 +385,49 @@ export function EventView({ onBack, eventId }: EventViewProps) {
     (member.member_id || "").toLowerCase().includes(searchTerm.toLowerCase())
   )
 
+  // Select all = every RSVP member matching the current search (all pages)
+  const selectableRsvpIds = filteredRSVPMembers.filter((m: any) => m?._id).map((m: any) => String(m._id))
+  const allRsvpSelected = selectableRsvpIds.length > 0 && selectableRsvpIds.every((id) => selectedRsvpIds.has(id))
+  const someRsvpSelected = !allRsvpSelected && selectableRsvpIds.some((id) => selectedRsvpIds.has(id))
+
+  const toggleRsvpMember = (id: string) => {
+    setSelectedRsvpIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleAllRsvp = () => {
+    setSelectedRsvpIds((prev) => {
+      const next = new Set(prev)
+      if (allRsvpSelected) selectableRsvpIds.forEach((id) => next.delete(id))
+      else selectableRsvpIds.forEach((id) => next.add(id))
+      return next
+    })
+  }
+
+  const handleSendRsvpMessage = async ({ title, message }: { title: string; message: string }) => {
+    if (!eventId || selectedRsvpIds.size === 0) return
+    const everyone = rsvpMembers.length > 0 && rsvpMembers.every((m: any) => selectedRsvpIds.has(String(m._id)))
+    try {
+      const res = await notifyMutation.mutateAsync({
+        id: eventId,
+        payload: everyone
+          ? { select_all: true, title, message }
+          : { user_ids: Array.from(selectedRsvpIds), title, message },
+      })
+      const push = res.data?.push
+      const noDevice = push?.no_device ? ` ${push.no_device} without the app installed will only see it in-app.` : ""
+      showSuccess(res.message || "Message sent", `Push delivered to ${push?.sent ?? 0} device${push?.sent === 1 ? "" : "s"}.${noDevice}`)
+      setIsNotifyOpen(false)
+      setSelectedRsvpIds(new Set())
+    } catch (err: any) {
+      showError(err?.response?.data?.message || "Failed to send message. Please try again.")
+    }
+  }
+
   const filteredAttendees = attendees.filter(attendee =>
     (attendee.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
     (attendee.email || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -546,24 +600,32 @@ export function EventView({ onBack, eventId }: EventViewProps) {
   const paginatedData = currentData.slice(startIndex, startIndex + rowsPerPage)
 
   return (
-    <div className="flex flex-col h-screen">
+    <div className="flex flex-col h-screen min-w-0">
+      <NotifyRsvpModal
+        isOpen={isNotifyOpen}
+        recipientCount={selectedRsvpIds.size}
+        defaultTitle={eventName && eventName !== "N/A" ? eventName : "Event update"}
+        isSending={notifyMutation.isPending}
+        onClose={() => setIsNotifyOpen(false)}
+        onSubmit={handleSendRsvpMessage}
+      />
       <ToastContainer toasts={toasts} onRemove={removeToast} />
       <TopBar />
 
       {/* Main content with top padding to account for fixed header */}
       <div className="flex-1 pt-[100px] bg-[#F8F9FA] overflow-y-auto">
         {/* Breadcrumb */}
-        <div className="flex items-center text-sm text-gray-500 mb-6 px-6">
+        <div className="flex min-w-0 items-center text-sm text-gray-500 mb-6 px-6">
           <button
             onClick={onBack}
-            className="hover:text-gray-700"
+            className="shrink-0 hover:text-gray-700"
           >
             Content Management
           </button>
-          <span className="mx-2">›</span>
-          <span>Events</span>
-          <span className="mx-2">›</span>
-          <span className="text-gray-900 font-medium">{eventName || 'Event Details'}</span>
+          <span className="mx-2 shrink-0">›</span>
+          <span className="shrink-0">Events</span>
+          <span className="mx-2 shrink-0">›</span>
+          <span className="min-w-0 max-w-md truncate text-gray-900 font-medium" title={eventName || undefined}>{eventName || 'Event Details'}</span>
         </div>
 
         <div className="bg-white mx-6 rounded-lg shadow-sm">
@@ -765,8 +827,24 @@ export function EventView({ onBack, eventId }: EventViewProps) {
 
               {/* Search and Actions */}
               <div className="flex items-center justify-end mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="relative w-80" key="event-view-search-container">
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                  {activeTab === "rsvp-list" && (
+                    <Button
+                      onClick={() => setIsNotifyOpen(true)}
+                      disabled={selectedRsvpIds.size === 0}
+                      className="bg-black hover:bg-gray-800 text-white rounded-full px-5 h-10 whitespace-nowrap disabled:opacity-40"
+                      title={selectedRsvpIds.size === 0 ? "Select members to message" : undefined}
+                    >
+                      <Send className="w-4 h-4 mr-2 shrink-0" />
+                      Send message
+                      {selectedRsvpIds.size > 0 && (
+                        <span className="ml-2 inline-flex min-w-[22px] justify-center rounded-full bg-white px-1.5 text-xs font-semibold text-black">
+                          {selectedRsvpIds.size}
+                        </span>
+                      )}
+                    </Button>
+                  )}
+                  <div className="relative w-64 xl:w-80" key="event-view-search-container">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                     <Input
                       id="event-view-search"
@@ -793,7 +871,7 @@ export function EventView({ onBack, eventId }: EventViewProps) {
                   ) : (
                     <Button
                       onClick={handleDownload}
-                      className="bg-black hover:bg-gray-800 text-white rounded-full px-6 h-10"
+                      className="bg-black hover:bg-gray-800 text-white rounded-full px-6 h-10 whitespace-nowrap"
                     >
                       <Download className="w-4 h-4 mr-2" />
                       Download
@@ -814,17 +892,31 @@ export function EventView({ onBack, eventId }: EventViewProps) {
                 </div>
               </div>
 
-              {/* Table */}
-              <div className="overflow-x-auto">
+              {/* Table — w-0 + min-w-full keeps a wide table scrolling inside this box instead of widening the page */}
+              <div className="overflow-x-auto w-0 min-w-full">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-gray-200">
                       {activeTab === "rsvp-list" ? (
                         <>
-                          <th className="text-left py-3 px-0 font-medium text-gray-500 text-sm">Member Name</th>
-                          <th className="text-left py-3 px-0 font-medium text-gray-500 text-sm">Email</th>
-                          <th className="text-left py-3 px-0 font-medium text-gray-500 text-sm">Phone Number</th>
-                          <th className="text-left py-3 px-0 font-medium text-gray-500 text-sm">Member ID</th>
+                          <th className="w-10 py-3 pl-0 pr-3 text-left">
+                            <input
+                              type="checkbox"
+                              aria-label="Select all RSVP members"
+                              title="Select all"
+                              className="h-4 w-4 cursor-pointer accent-black"
+                              checked={allRsvpSelected}
+                              ref={(el) => {
+                                if (el) el.indeterminate = someRsvpSelected
+                              }}
+                              onChange={toggleAllRsvp}
+                              disabled={selectableRsvpIds.length === 0}
+                            />
+                          </th>
+                          <th className="text-left py-3 pl-0 pr-4 font-medium text-gray-500 text-sm">Member Name</th>
+                          <th className="text-left py-3 pl-0 pr-4 font-medium text-gray-500 text-sm">Email</th>
+                          <th className="text-left py-3 pl-0 pr-4 font-medium text-gray-500 text-sm whitespace-nowrap">Phone Number</th>
+                          <th className="text-left py-3 px-0 font-medium text-gray-500 text-sm whitespace-nowrap">Member ID</th>
                         </>
                       ) : activeTab === "participants-list" ? (
                         <>
@@ -855,9 +947,21 @@ export function EventView({ onBack, eventId }: EventViewProps) {
                         (paginatedData as any[]).map((member, index) => (
                           <tr
                             key={member._id || index}
-                            className="border-b border-gray-100 hover:bg-gray-50"
+                            onClick={() => member._id && toggleRsvpMember(String(member._id))}
+                            className={`border-b border-gray-100 cursor-pointer ${selectedRsvpIds.has(String(member._id)) ? "bg-gray-50" : "hover:bg-gray-50"}`}
                           >
-                            <td className="py-4 px-0">
+                            <td className="w-10 py-4 pl-0 pr-3">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${member.name}`}
+                                className="h-4 w-4 cursor-pointer accent-black align-middle"
+                                checked={selectedRsvpIds.has(String(member._id))}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={() => toggleRsvpMember(String(member._id))}
+                                disabled={!member._id}
+                              />
+                            </td>
+                            <td className="py-4 pl-0 pr-4">
                               <div className="flex items-center">
                                 <img
                                   src={member.image || "/Ellipse 3226.png"}
@@ -869,17 +973,19 @@ export function EventView({ onBack, eventId }: EventViewProps) {
                                     (e.target as HTMLImageElement).src = "/Ellipse 3226.png";
                                   }}
                                 />
-                                <span className="text-gray-900 text-sm">{member.name}</span>
+                                <span className="text-gray-900 text-sm whitespace-nowrap">{member.name}</span>
                               </div>
                             </td>
-                            <td className="py-4 px-0 text-gray-600 text-sm">{member.email || 'N/A'}</td>
-                            <td className="py-4 px-0 text-gray-600 text-sm">{member.phone || 'N/A'}</td>
+                            <td className="py-4 pl-0 pr-4 text-gray-600 text-sm">
+                              <span className="block max-w-[220px] truncate" title={member.email || undefined}>{member.email || 'N/A'}</span>
+                            </td>
+                            <td className="py-4 pl-0 pr-4 text-gray-600 text-sm whitespace-nowrap">{member.phone || 'N/A'}</td>
                             <td className="py-4 px-0 text-gray-600 text-sm">{member.member_id || 'N/A'}</td>
                           </tr>
                         ))
                       ) : (
                         <tr>
-                          <td colSpan={4} className="py-8 text-center text-gray-500">
+                          <td colSpan={5} className="py-8 text-center text-gray-500">
                             No RSVP members found.
                           </td>
                         </tr>

@@ -53,6 +53,15 @@ export const eventService = {
     return response.data
   },
 
+  // Send an in-app + push notification to selected RSVP members (or all of them)
+  notifyRSVPMembers: async (
+    id: string,
+    payload: { user_ids?: string[]; select_all?: boolean; title?: string; message: string }
+  ): Promise<{ status: number; message: string; data: { recipients: number; push: { sent: number; failed: number; no_device: number } } }> => {
+    const response = await api.post(`/events/${id}/notify-rsvp`, payload)
+    return response.data
+  },
+
   // Mark attendance for event
   markAttendance: async (id: string, attendanceData: AttendanceData): Promise<EventResponse> => {
     const response = await api.post(`/events/attend/${id}`, attendanceData)

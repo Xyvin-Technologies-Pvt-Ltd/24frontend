@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { postService } from '@/services/postService';
-import type { PostsQueryParams } from '@/types/post';
+import type { CreatePostData, PostsQueryParams } from '@/types/post';
 
 // Query keys
 export const postKeys = {
@@ -31,6 +31,19 @@ export const usePostsWithoutPending = (params: PostsQueryParams = {}) => {
     queryKey: [...postKeys.lists(), 'without-pending', params],
     queryFn: () => postService.getPostsWithoutPending(params),
     staleTime: 5 * 60 * 1000,
+  });
+};
+
+export const useCreatePost = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: CreatePostData) => postService.createPost(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: postKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: postKeys.analytics() });
+      queryClient.invalidateQueries({ queryKey: postKeys.analyticsWithoutPending() });
+      queryClient.invalidateQueries({ queryKey: postKeys.leaderboard() });
+    },
   });
 };
 
