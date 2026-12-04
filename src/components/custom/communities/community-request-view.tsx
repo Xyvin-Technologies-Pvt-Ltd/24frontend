@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import { FileText, Mail, MapPin, Phone, Tag, Users } from "lucide-react"
+import { FileText, Globe2, Mail, MapPin, Phone, Tag, Users } from "lucide-react"
 import { TopBar } from "@/components/custom/top-bar"
 import { Button } from "@/components/ui/button"
 import { ConfirmationModal } from "@/components/custom/confirmation-modal"
@@ -13,11 +13,14 @@ import {
   UnderlineTabs,
   formatSubmitted,
   getErrorMessage,
+  tdClass,
+  thClass,
 } from "@/components/custom/shared"
-import { CommunityStatusPill } from "./community-status"
-import { RejectRegistrationModal } from "./reject-registration-modal"
+import { CommunityStatusPill, CommunityTypeBadge } from "./community-status"
+import { AskForChangesModal, RejectCommunityModal } from "./moderation-modals"
 import { useToast } from "@/hooks/useToast"
 import { useCommunity, useUpdateCommunityStatus } from "@/hooks/useCommunities"
+import { CHANGE_FIELDS, type CommunityStatusPayload } from "@/types/community"
 
 export function CommunityRequestView() {
   const { communityId = "" } = useParams<{ communityId: string }>()
@@ -26,37 +29,34 @@ export function CommunityRequestView() {
 
   const [isApproveOpen, setIsApproveOpen] = useState(false)
   const [isRejectOpen, setIsRejectOpen] = useState(false)
+  const [isChangesOpen, setIsChangesOpen] = useState(false)
+  const [isProfileOpen, setIsProfileOpen] = useState(false)
 
   const { data, isLoading } = useCommunity(communityId)
   const statusMutation = useUpdateCommunityStatus()
   const community = data?.data
-
-  const goToRequests = () => navigate("/communities?tab=requests")
-
-  const handleApprove = async () => {
-    try {
-      await statusMutation.mutateAsync({ id: communityId, payload: { status: "active" } })
-      success("Registration approved", `${community?.name} is now live.`)
-      setIsApproveOpen(false)
-    } catch (err) {
-      showError("Approval failed", getErrorMessage(err, "Unable to approve this registration."))
-    }
-  }
-
-  const handleReject = async (reason: string, message: string) => {
-    try {
-      await statusMutation.mutateAsync({
-        id: communityId,
-        payload: { status: "rejected", rejection_reason: reason, rejection_message: message },
-      })
-      success("Registration rejected", `${community?.name} has been notified.`)
-      setIsRejectOpen(false)
-    } catch (err) {
-      showError("Action failed", getErrorMessage(err, "Unable to reject this registration."))
-    }
-  }
-
   const registeredBy = community?.registered_by
+  const canReview = community && ["pending", "changes_requested"].includes(community.status)
+
+  const update = async (payload: CommunityStatusPayload, done: string) => {
+    try {
+      await statusMutation.mutateAsync({ id: communityId, payload })
+      success(done, community?.name)
+      setIsApproveOpen(false)
+      setIsRejectOpen(false)
+      setIsChangesOpen(false)
+    } catch (err) {
+      showError("Action failed", getErrorMessage(err, "Please try again."))
+    }
+  }
+
+  const certificate = community?.registration_certificate?.url
+    ? community.registration_certificate
+    : null
+  const documents = [
+    ...(certificate ? [{ name: certificate.name || "Registration certificate", url: certificate.url as string }] : []),
+    ...(community?.documents || []),
+  ]
 
   return (
     <div className="flex h-screen flex-col">
@@ -66,7 +66,7 @@ export function CommunityRequestView() {
           <BreadcrumbTrail
             items={[
               { label: "Communities", onClick: () => navigate("/communities") },
-              { label: "Registration requests", onClick: goToRequests },
+              { label: "Registration requests", onClick: () => navigate("/communities?tab=requests") },
               { label: community?.name || "Request" },
             ]}
           />
@@ -86,13 +86,20 @@ export function CommunityRequestView() {
                     <h2 className="text-lg font-semibold text-[#161616]">{community.name}</h2>
                     <CommunityStatusPill status={community.status} requestView />
                   </div>
-                  <p className="mt-0.5 text-xs text-[#717171]">
-                    {community.category} · Submitted {formatSubmitted(community.createdAt).toLowerCase()}
+                  <p className="mt-1 flex items-center gap-2 text-xs text-[#717171]">
+                    <CommunityTypeBadge rule={community.who_can_join} compact />
+                    {community.category} · Submitted {formatSubmitted(community.createdAt).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}
                   </p>
                 </div>
               </div>
-              {community.status === "pending" && (
+              {canReview && (
                 <div className="flex items-center gap-2">
+                  <Button
+                    onClick={() => setIsChangesOpen(true)}
+                    className="rounded-full bg-white px-5 text-xs text-[#161616] hover:bg-gray-50"
+                  >
+                    Ask for changes
+                  </Button>
                   <Button
                     onClick={() => setIsRejectOpen(true)}
                     className="rounded-full bg-white px-5 text-xs text-red-600 hover:bg-red-50"
@@ -108,6 +115,18 @@ export function CommunityRequestView() {
                 </div>
               )}
             </div>
+
+            {community.status === "changes_requested" && (
+              <div className="mb-5 rounded-2xl border border-blue-100 bg-[#E6F1FD] px-5 py-3 text-xs text-[#2F6FD6]">
+                <span className="font-medium">
+                  Waiting for the creator to update:{" "}
+                  {(community.change_request?.fields || [])
+                    .map((f) => CHANGE_FIELDS.find((c) => c.value === f)?.label || f)
+                    .join(", ")}
+                </span>
+                {community.change_request?.note && <span className="ml-1">— {community.change_request.note}</span>}
+              </div>
+            )}
 
             {community.status === "rejected" && (community.rejection_reason || community.rejection_message) && (
               <div className="mb-5 rounded-2xl border border-red-100 bg-red-50 px-5 py-3 text-xs text-red-700">
@@ -127,47 +146,64 @@ export function CommunityRequestView() {
               <div className="mb-6 grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-3">
                 <InfoLine icon={<Tag className="h-3.5 w-3.5" />}>{community.category}</InfoLine>
                 <InfoLine icon={<MapPin className="h-3.5 w-3.5" />}>
-                  {[community.local_body, community.district?.name].filter(Boolean).join(", ") || "—"}
+                  {[community.local_body, community.district?.name || community.region].filter(Boolean).join(", ") || "—"}
                 </InfoLine>
                 <InfoLine icon={<Users className="h-3.5 w-3.5" />}>
                   {community.approx_members ? `About ${community.approx_members} members` : "—"}
                 </InfoLine>
                 <InfoLine icon={<Phone className="h-3.5 w-3.5" />}>{community.phone || "—"}</InfoLine>
                 <InfoLine icon={<Mail className="h-3.5 w-3.5" />}>{community.email || "—"}</InfoLine>
-                <InfoLine icon={<MapPin className="h-3.5 w-3.5" />}>{community.address || "—"}</InfoLine>
+                <InfoLine icon={<Globe2 className="h-3.5 w-3.5" />}>{community.country || "India"}</InfoLine>
               </div>
+
+              {community.rules && (
+                <div className="mb-6">
+                  <p className="mb-1 text-xs font-medium text-[#161616]">Community rules</p>
+                  <p className="text-xs text-[#303030]">{community.rules}</p>
+                </div>
+              )}
 
               <div className="mb-6">
                 <p className="mb-2 text-xs font-medium text-[#161616]">Registered by</p>
                 {registeredBy ? (
-                  <div className="flex items-center gap-3">
-                    <InitialsBadge name={registeredBy.name} image={registeredBy.image} rounded="circle" />
-                    <div>
-                      <p className="text-xs font-medium text-[#161616]">
-                        {registeredBy.name}
-                        {community.registered_by_role ? ` · ${community.registered_by_role}` : ""}
-                      </p>
-                      <p className="text-[11px] text-[#9C9C9C]">
-                        {[
-                          registeredBy.createdAt && `24 Connect member since ${new Date(registeredBy.createdAt).getFullYear()}`,
-                          registeredBy.id_number && `ID ${registeredBy.id_number}`,
-                          registeredBy.phone,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <InitialsBadge name={registeredBy.name} image={registeredBy.image} rounded="circle" />
+                      <div>
+                        <p className="text-xs font-medium text-[#161616]">
+                          {registeredBy.name}
+                          {community.registered_by_role ? ` · ${community.registered_by_role}` : ""}
+                        </p>
+                        <p className="text-[11px] text-[#9C9C9C]">
+                          {[
+                            registeredBy.createdAt && `Member since ${new Date(registeredBy.createdAt).getFullYear()}`,
+                            registeredBy.id_number && `ID ${registeredBy.id_number}`,
+                            registeredBy.phone,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
                     </div>
+                    <button onClick={() => setIsProfileOpen(true)} className="text-xs text-[#3B82C4] hover:underline">
+                      View profile
+                    </button>
                   </div>
                 ) : (
                   <p className="text-xs text-[#9C9C9C]">—</p>
                 )}
               </div>
 
-              <div>
-                <p className="mb-2 text-xs font-medium text-[#161616]">Documents</p>
-                {community.documents?.length ? (
+              <div className="mb-6">
+                <p className="mb-2 text-xs font-medium text-[#161616]">
+                  Documents
+                  {community.registration_number && (
+                    <span className="ml-2 font-normal text-[#9C9C9C]">Registration no. {community.registration_number}</span>
+                  )}
+                </p>
+                {documents.length ? (
                   <div className="flex flex-wrap gap-2">
-                    {community.documents.map((doc, index) => (
+                    {documents.map((doc, index) => (
                       <a
                         key={`${doc.url}-${index}`}
                         href={doc.url}
@@ -184,6 +220,42 @@ export function CommunityRequestView() {
                   <p className="text-xs text-[#9C9C9C]">No documents uploaded.</p>
                 )}
               </div>
+
+              <div>
+                <p className="mb-2 text-xs font-medium text-[#161616]">Members invited</p>
+                {community.invited_members?.length ? (
+                  <div className="-mx-2 overflow-x-auto">
+                    <table className="w-full min-w-[560px]">
+                      <thead>
+                        <tr className="border-b border-[#F1F1F1]">
+                          <th className={thClass}>Name</th>
+                          <th className={thClass}>Phone number</th>
+                          <th className={thClass}>Role</th>
+                          <th className={thClass}>MMC account</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {community.invited_members.map((m) => (
+                          <tr key={m.phone} className="border-b border-[#F5F5F5] last:border-0">
+                            <td className={tdClass}>{m.name || "—"}</td>
+                            <td className={`${tdClass} whitespace-nowrap`}>{m.phone}</td>
+                            <td className={tdClass}>{m.role === "co_admin" ? "Co-admin" : "Member"}</td>
+                            <td className={tdClass}>
+                              {m.on_platform ? (
+                                <span className="rounded-full bg-[#E6F8ED] px-2.5 py-1 text-[11px] text-[#2AA65A]">On MMC</span>
+                              ) : (
+                                <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] text-gray-500">Not on MMC</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#9C9C9C]">The creator didn't invite anyone yet.</p>
+                )}
+              </div>
             </Panel>
           </>
         )}
@@ -192,20 +264,55 @@ export function CommunityRequestView() {
       <ConfirmationModal
         isOpen={isApproveOpen}
         onClose={() => setIsApproveOpen(false)}
-        onConfirm={handleApprove}
+        onConfirm={() => update({ status: "active" }, "Registration approved")}
         title="Approve registration"
-        message={`Approve "${community?.name}"? It will go live in the app and ${registeredBy?.name || "the registering member"} becomes its admin.`}
+        message={`Approve "${community?.name}"? It will go live in the app and ${registeredBy?.name || "the creator"} becomes its admin.`}
         confirmText={statusMutation.isPending ? "Approving..." : "Approve"}
         disabled={statusMutation.isPending}
       />
 
-      <RejectRegistrationModal
+      <RejectCommunityModal
         isOpen={isRejectOpen}
-        communityName={community?.name || ""}
+        creatorName={registeredBy?.name}
         isLoading={statusMutation.isPending}
         onClose={() => setIsRejectOpen(false)}
-        onConfirm={handleReject}
+        onConfirm={(reason, message) =>
+          update({ status: "rejected", rejection_reason: reason, rejection_message: message }, "Registration rejected")
+        }
       />
+
+      <AskForChangesModal
+        isOpen={isChangesOpen}
+        creatorName={registeredBy?.name}
+        isLoading={statusMutation.isPending}
+        onClose={() => setIsChangesOpen(false)}
+        onConfirm={(fields, note) =>
+          update({ status: "changes_requested", change_fields: fields, change_note: note }, "Changes requested")
+        }
+      />
+
+      {isProfileOpen && registeredBy && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setIsProfileOpen(false)}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-center gap-3">
+              <InitialsBadge name={registeredBy.name} image={registeredBy.image} size="lg" rounded="circle" soft />
+              <div>
+                <p className="text-sm font-semibold text-[#161616]">{registeredBy.name}</p>
+                {community?.registered_by_role && <p className="text-xs text-[#9C9C9C]">{community.registered_by_role}</p>}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <InfoLine icon={<Phone className="h-3.5 w-3.5" />}>{registeredBy.phone || "—"}</InfoLine>
+              <InfoLine icon={<Mail className="h-3.5 w-3.5" />}>{registeredBy.email || "—"}</InfoLine>
+              <InfoLine icon={<Users className="h-3.5 w-3.5" />}>
+                {[registeredBy.id_number && `ID ${registeredBy.id_number}`, registeredBy.createdAt && `Joined ${new Date(registeredBy.createdAt).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}`]
+                  .filter(Boolean)
+                  .join(" · ") || "—"}
+              </InfoLine>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>

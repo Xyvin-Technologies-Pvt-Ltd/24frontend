@@ -1,24 +1,18 @@
-import { useDeferredValue, useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import { ImagePlus, Loader2, X } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { TopBar } from "@/components/custom/top-bar"
 import { Button } from "@/components/ui/button"
 import { ToastContainer } from "@/components/ui/toast"
-import {
-  BreadcrumbTrail,
-  InitialsBadge,
-  Panel,
-  fieldClass,
-  getErrorMessage,
-  selectClass,
-} from "@/components/custom/shared"
+import { BreadcrumbTrail, Panel, fieldClass, getErrorMessage, selectClass } from "@/components/custom/shared"
+import { CertificatePicker, CoverPicker, FormField, LogoPicker, PeoplePicker, type CertificateValue } from "./community-form-parts"
 import { useToast } from "@/hooks/useToast"
 import { useSimpleDistricts } from "@/hooks/useDistricts"
-import { useCommunity, useCommunityMembers, useUpdateCommunity } from "@/hooks/useCommunities"
-import { uploadService } from "@/services/uploadService"
+import { useCommunity, useUpdateCommunity } from "@/hooks/useCommunities"
+import { communityService } from "@/services/communityService"
 import {
   COMMUNITY_CATEGORIES,
-  COMMUNITY_JOIN_RULES,
+  COUNTRIES,
   type CommunityFormData,
   type CommunityJoinRule,
   type CommunityUserRef,
@@ -28,12 +22,12 @@ interface FormState {
   name: string
   category: string
   who_can_join: CommunityJoinRule
-  about: string
+  country: string
   district: string
-  local_body: string
-  email: string
-  phone: string
-  address: string
+  region: string
+  about: string
+  rules: string
+  registration_number: string
   logo: string
   cover_image: string
 }
@@ -42,23 +36,14 @@ const EMPTY_FORM: FormState = {
   name: "",
   category: COMMUNITY_CATEGORIES[0],
   who_can_join: "anyone",
-  about: "",
+  country: "India",
   district: "",
-  local_body: "",
-  email: "",
-  phone: "",
-  address: "",
+  region: "",
+  about: "",
+  rules: "",
+  registration_number: "",
   logo: "",
   cover_image: "",
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-xs font-medium text-[#161616]">{label}</label>
-      {children}
-    </div>
-  )
 }
 
 export function EditCommunityForm() {
@@ -73,62 +58,47 @@ export function EditCommunityForm() {
   const districts: { _id: string; name: string }[] = districtsResponse?.data || []
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [certificate, setCertificate] = useState<CertificateValue>({})
   const [admins, setAdmins] = useState<CommunityUserRef[]>([])
-  const [adminSearch, setAdminSearch] = useState("")
-  const [uploading, setUploading] = useState<"logo" | "cover_image" | null>(null)
-  const logoInput = useRef<HTMLInputElement>(null)
-  const coverInput = useRef<HTMLInputElement>(null)
-
-  const deferredAdminSearch = useDeferredValue(adminSearch)
-  const { data: memberResults } = useCommunityMembers(
-    communityId,
-    { limit: 6, search: deferredAdminSearch.trim() },
-    deferredAdminSearch.trim().length > 1
-  )
 
   useEffect(() => {
     if (!community) return
     setForm({
       name: community.name || "",
       category: community.category || COMMUNITY_CATEGORIES[0],
-      who_can_join: community.who_can_join || "anyone",
-      about: community.about || "",
+      who_can_join: community.who_can_join === "anyone" ? "anyone" : "approval",
+      country: community.country || "India",
       district: community.district?._id || "",
-      local_body: community.local_body || "",
-      email: community.email || "",
-      phone: community.phone || "",
-      address: community.address || "",
+      region: community.region || "",
+      about: community.about || "",
+      rules: community.rules || "",
+      registration_number: community.registration_number || "",
       logo: community.logo || "",
       cover_image: community.cover_image || "",
     })
+    setCertificate(community.registration_certificate || {})
     setAdmins(community.admins || [])
   }, [community])
 
-  const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
-    setForm((prev) => ({ ...prev, [key]: value }))
+  const update = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((prev) => ({ ...prev, [key]: value }))
+  const inIndia = form.country === "India"
+  const creatorId = community?.admins?.find((a) => a.is_creator)?._id
 
-  const handleUpload = async (key: "logo" | "cover_image", file?: File) => {
-    if (!file) return
-    setUploading(key)
-    try {
-      const result = await uploadService.uploadFile(file, "communities")
-      update(key, result.data.url)
-    } catch (err) {
-      showError("Upload failed", getErrorMessage(err, "Unable to upload image."))
-    } finally {
-      setUploading(null)
-    }
+  const searchMembers = async (term: string) => {
+    const res = await communityService.getMembers(communityId, { search: term, limit: 8 })
+    return (res.data || []).map((m) => m.user)
   }
 
   const handleSave = async () => {
-    if (!form.name.trim()) {
-      showError("Community name is required")
-      return
-    }
+    if (!form.name.trim()) return showError("Community name is required")
+    if (!admins.length) return showError("A community needs at least one admin")
+
     const payload: CommunityFormData = {
       ...form,
       name: form.name.trim(),
-      district: form.district || null,
+      district: inIndia ? form.district || null : null,
+      region: inIndia ? "" : form.region.trim(),
+      registration_certificate: certificate.url ? certificate : { name: "", url: "", size: 0 },
       admins: admins.map((a) => a._id),
     }
     try {
@@ -139,10 +109,6 @@ export function EditCommunityForm() {
       showError("Save failed", getErrorMessage(err, "Unable to save community."))
     }
   }
-
-  const suggestions = (memberResults?.data || [])
-    .map((m) => m.user)
-    .filter((u) => !admins.some((a) => a._id === u._id))
 
   return (
     <div className="flex h-screen flex-col">
@@ -165,144 +131,86 @@ export function EditCommunityForm() {
         ) : (
           <Panel className="px-6 py-6">
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <Field label="Logo">
-                <div className="flex items-center gap-3">
-                  <InitialsBadge name={form.name || "C"} image={form.logo} size="lg" rounded="circle" />
-                  <button
-                    type="button"
-                    onClick={() => logoInput.current?.click()}
-                    className="flex items-center gap-1.5 text-xs text-[#3B82C4]"
-                    disabled={uploading === "logo"}
-                  >
-                    {uploading === "logo" && <Loader2 className="h-3 w-3 animate-spin" />}
-                    Change logo
-                  </button>
-                  <input ref={logoInput} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => handleUpload("logo", e.target.files?.[0])} />
-                </div>
-              </Field>
+              <FormField label="Logo">
+                <LogoPicker value={form.logo} onChange={(url) => update("logo", url)} onError={showError} name={form.name || "C"} />
+              </FormField>
+              <FormField label="Cover photo">
+                <CoverPicker value={form.cover_image} onChange={(url) => update("cover_image", url)} onError={showError} tall />
+              </FormField>
 
-              <Field label="Cover photo">
-                <button
-                  type="button"
-                  onClick={() => coverInput.current?.click()}
-                  className="relative flex h-[60px] w-full items-center justify-center gap-2 overflow-hidden rounded-xl border border-dashed border-[#D0D7E5] text-xs text-[#8FA3C7]"
-                >
-                  {form.cover_image ? (
-                    <img src={form.cover_image} alt="Cover" className="absolute inset-0 h-full w-full object-cover" />
-                  ) : uploading === "cover_image" ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <ImagePlus className="h-4 w-4" />
-                      Upload cover photo
-                    </>
-                  )}
-                </button>
-                <input ref={coverInput} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => handleUpload("cover_image", e.target.files?.[0])} />
-              </Field>
+              <FormField label="Community name" className="md:col-span-2">
+                <input className={fieldClass} value={form.name} onChange={(e) => update("name", e.target.value)} />
+              </FormField>
 
-              <div className="md:col-span-2">
-                <Field label="Community name">
-                  <input className={fieldClass} value={form.name} onChange={(e) => update("name", e.target.value)} />
-                </Field>
-              </div>
-
-              <Field label="Category">
+              <FormField label="Category">
                 <select className={selectClass} value={form.category} onChange={(e) => update("category", e.target.value)}>
                   {COMMUNITY_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
                   ))}
                 </select>
-              </Field>
-
-              <Field label="Who can join">
+              </FormField>
+              <FormField label="Who can see posts?">
                 <select
                   className={selectClass}
                   value={form.who_can_join}
                   onChange={(e) => update("who_can_join", e.target.value as CommunityJoinRule)}
                 >
-                  {COMMUNITY_JOIN_RULES.map((rule) => (
-                    <option key={rule.value} value={rule.value}>{rule.label}</option>
+                  <option value="anyone">Public · anyone on MMC can see posts and join</option>
+                  <option value="approval">Private · only members see posts, others send a request</option>
+                </select>
+              </FormField>
+
+              <FormField label="Country">
+                <select className={selectClass} value={form.country} onChange={(e) => update("country", e.target.value)}>
+                  {COUNTRIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
                   ))}
                 </select>
-              </Field>
+              </FormField>
+              <FormField label="District / Region">
+                {inIndia ? (
+                  <select className={selectClass} value={form.district} onChange={(e) => update("district", e.target.value)}>
+                    <option value="">Select</option>
+                    {districts.map((d) => (
+                      <option key={d._id} value={d._id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input className={fieldClass} value={form.region} placeholder="e.g. Dubai" onChange={(e) => update("region", e.target.value)} />
+                )}
+              </FormField>
 
-              <div className="md:col-span-2">
-                <Field label="About">
-                  <textarea rows={3} className={fieldClass} value={form.about} onChange={(e) => update("about", e.target.value)} />
-                </Field>
-              </div>
+              <FormField label="Short description" className="md:col-span-2">
+                <textarea rows={3} className={fieldClass} value={form.about} onChange={(e) => update("about", e.target.value)} />
+              </FormField>
 
-              <Field label="District">
-                <select className={selectClass} value={form.district} onChange={(e) => update("district", e.target.value)}>
-                  <option value="">Select</option>
-                  {districts.map((d) => (
-                    <option key={d._id} value={d._id}>{d.name}</option>
-                  ))}
-                </select>
-              </Field>
+              <FormField label="Community rules" className="md:col-span-2">
+                <input className={fieldClass} value={form.rules} placeholder="Be respectful. No ads or forwards." onChange={(e) => update("rules", e.target.value)} />
+              </FormField>
 
-              <Field label="Local body">
-                <input className={fieldClass} value={form.local_body} onChange={(e) => update("local_body", e.target.value)} />
-              </Field>
+              <FormField label="Registration number">
+                <input className={fieldClass} value={form.registration_number} placeholder="e.g. ER/123/2009" onChange={(e) => update("registration_number", e.target.value)} />
+              </FormField>
+              <FormField label="Registration certificate">
+                <CertificatePicker value={certificate} onChange={setCertificate} onError={showError} />
+              </FormField>
 
-              <Field label="Email Address">
-                <input type="email" className={fieldClass} value={form.email} onChange={(e) => update("email", e.target.value)} />
-              </Field>
-
-              <Field label="Mobile Number">
-                <input className={fieldClass} value={form.phone} onChange={(e) => update("phone", e.target.value)} />
-              </Field>
-
-              <div className="md:col-span-2">
-                <Field label="Address">
-                  <input className={fieldClass} value={form.address} onChange={(e) => update("address", e.target.value)} />
-                </Field>
-              </div>
-
-              <div className="md:col-span-2">
-                <Field label="Admins">
-                  <div className="relative">
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 px-3 py-2">
-                      {admins.map((admin) => (
-                        <span key={admin._id} className="flex items-center gap-1.5 rounded-full bg-gray-100 py-1 pl-1 pr-2 text-xs">
-                          <InitialsBadge name={admin.name} image={admin.image} size="sm" rounded="circle" soft />
-                          {admin.name}
-                          <button type="button" onClick={() => setAdmins((prev) => prev.filter((a) => a._id !== admin._id))}>
-                            <X className="h-3 w-3 text-gray-500" />
-                          </button>
-                        </span>
-                      ))}
-                      <input
-                        value={adminSearch}
-                        onChange={(e) => setAdminSearch(e.target.value)}
-                        placeholder="Search members to add"
-                        className="min-w-[160px] flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-[#8FA3C7]"
-                      />
-                    </div>
-                    {adminSearch.trim().length > 1 && suggestions.length > 0 && (
-                      <div className="absolute z-10 mt-1 w-full rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
-                        {suggestions.map((user) => (
-                          <button
-                            key={user._id}
-                            type="button"
-                            onClick={() => {
-                              setAdmins((prev) => [...prev, user])
-                              setAdminSearch("")
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-gray-50"
-                          >
-                            <InitialsBadge name={user.name} image={user.image} size="sm" rounded="circle" soft />
-                            {user.name}
-                            {user.phone && <span className="text-[#9C9C9C]">· {user.phone}</span>}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[11px] text-[#9C9C9C]">Only existing members of this community can be made admins.</p>
-                </Field>
-              </div>
+              <FormField label="Admins" className="md:col-span-2">
+                <PeoplePicker
+                  value={admins}
+                  onChange={setAdmins}
+                  search={searchMembers}
+                  queryKey={`members-${communityId}`}
+                  locked={creatorId ? [creatorId] : []}
+                />
+                <p className="mt-1 text-[11px] text-[#9C9C9C]">Only members of this community can be made admins. The creator always stays an admin.</p>
+              </FormField>
             </div>
 
             <div className="mt-8 flex justify-end gap-3">
@@ -315,11 +223,11 @@ export function EditCommunityForm() {
               </Button>
               <Button
                 onClick={handleSave}
-                disabled={updateMutation.isPending || Boolean(uploading)}
+                disabled={updateMutation.isPending}
                 className="flex items-center gap-2 rounded-full bg-black px-8 text-xs text-white hover:bg-gray-800"
               >
                 {updateMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Save
+                Save changes
               </Button>
             </div>
           </Panel>

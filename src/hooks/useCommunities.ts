@@ -5,6 +5,8 @@ import type {
   CommunityMemberRole,
   CommunityPostStatus,
   CommunityQueryParams,
+  ReportAction,
+  ReportQueryParams,
   CommunityStatusPayload,
   CommunitySubListParams,
 } from "@/types/community"
@@ -21,6 +23,52 @@ export const communityKeys = {
     [...communityKeys.all, "posts", id, params] as const,
   drives: (id: string, params: CommunitySubListParams) =>
     [...communityKeys.all, "drives", id, params] as const,
+  reports: (params: ReportQueryParams) => [...communityKeys.all, "reports", params] as const,
+  post: (postId: string) => [...communityKeys.all, "post", postId] as const,
+}
+
+export const useCommunityReports = (params: ReportQueryParams = {}, enabled = true) =>
+  useQuery({
+    queryKey: communityKeys.reports(params),
+    queryFn: () => communityService.getReports(params),
+    enabled,
+  })
+
+export const useCommunityPost = (postId: string) =>
+  useQuery({
+    queryKey: communityKeys.post(postId),
+    queryFn: () => communityService.getPost(postId),
+    enabled: Boolean(postId),
+  })
+
+export const useCreateCommunity = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: CommunityFormData) => communityService.createCommunity(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: communityKeys.all })
+    },
+  })
+}
+
+export const useResolveReport = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      reportId,
+      action,
+      suspend_reason,
+      suspend_message,
+    }: {
+      reportId: string
+      action: ReportAction
+      suspend_reason?: string
+      suspend_message?: string
+    }) => communityService.resolveReport(reportId, { action, suspend_reason, suspend_message }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: communityKeys.all })
+    },
+  })
 }
 
 export const useCommunities = (params: CommunityQueryParams = {}) =>

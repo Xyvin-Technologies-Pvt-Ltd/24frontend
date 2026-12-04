@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Sidebar } from "@/components/ui/sidebar"
 import { NavigationItem } from "@/components/ui/navigation-item"
 import {
@@ -65,7 +65,14 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
     "green-kerala-kit"
   ].includes(currentPage)
 
-  const isGreenKeralaExpanded = expandedItems.includes("green-kerala") || isGreenKeralaActive
+  const isGreenKeralaExpanded = expandedItems.includes("green-kerala")
+
+  //* open the Clean Green Keralam menu when you arrive on one of its pages, but let it be closed afterwards
+  useEffect(() => {
+    if (isGreenKeralaActive) {
+      setExpandedItems((prev) => (prev.includes("green-kerala") ? prev : [...prev, "green-kerala"]))
+    }
+  }, [isGreenKeralaActive])
 
   const isApprovalsActive = [
     "approvals",
@@ -283,7 +290,6 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
           <NavigationItem
             icon={<UsersRound className="w-6 h-6 text-gray-800" />}
             label="Communities"
-            badge="New"
             variant={currentPage === "communities" ? "active" : "default"}
             onClick={() => handleNavigation("communities")}
           />
@@ -297,8 +303,11 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
             expandable
             expanded={isGreenKeralaExpanded}
             onClick={() => {
-              if (!isGreenKeralaActive) handleNavigation("green-kerala-overview")
-              toggleExpanded("green-kerala")
+              if (isGreenKeralaActive) {
+                toggleExpanded("green-kerala")
+              } else {
+                handleNavigation("green-kerala-overview")
+              }
             }}
             onExpandToggle={() => toggleExpanded("green-kerala")}
           />

@@ -1,6 +1,13 @@
-export type CommunityStatus = 'pending' | 'active' | 'rejected' | 'suspended' | 'deleted'
+export type CommunityStatus =
+  | 'pending'
+  | 'changes_requested'
+  | 'active'
+  | 'hidden'
+  | 'suspended'
+  | 'rejected'
+  | 'deleted'
 export type CommunityJoinRule = 'anyone' | 'approval' | 'invite'
-export type CommunityMemberRole = 'admin' | 'member'
+export type CommunityMemberRole = 'admin' | 'co_admin' | 'member'
 export type CommunityPostStatus = 'published' | 'rejected' | 'archived' | 'removed'
 
 export const COMMUNITY_CATEGORIES = [
@@ -20,12 +27,32 @@ export const COMMUNITY_JOIN_RULES: { value: CommunityJoinRule; label: string }[]
 ]
 
 export const COMMUNITY_REJECT_REASONS = [
-  'Details incomplete',
+  'Breaks community guidelines',
   'Duplicate community',
-  'Documents missing or unclear',
   'Not a genuine community',
+  'Spam or selling',
   'Other',
 ]
+
+export const SUSPEND_REASONS = [
+  'Spam or ads',
+  'Hate or harassment',
+  'Fake or misleading',
+  'Breaks community guidelines',
+  'Inactive community',
+  'Other',
+]
+
+export const CHANGE_FIELDS: { value: string; label: string }[] = [
+  { value: 'name', label: 'Name' },
+  { value: 'logo', label: 'Community picture' },
+  { value: 'cover_image', label: 'Cover image' },
+  { value: 'about', label: 'Description' },
+  { value: 'category', label: 'Category' },
+  { value: 'rules', label: 'Rules' },
+]
+
+export const COUNTRIES = ['India', 'United Arab Emirates', 'Saudi Arabia', 'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'United Kingdom', 'United States', 'Canada', 'Australia', 'Other']
 
 export interface CommunityUserRef {
   _id: string
@@ -42,6 +69,18 @@ export interface CommunityDocument {
   url: string
 }
 
+export interface CommunityAdminRef extends CommunityUserRef {
+  role?: CommunityMemberRole
+  is_creator?: boolean
+}
+
+export interface InvitedMember {
+  name?: string
+  phone: string
+  role: 'co_admin' | 'member'
+  on_platform?: boolean
+}
+
 export interface Community {
   _id: string
   name: string
@@ -52,6 +91,15 @@ export interface Community {
   who_can_join: CommunityJoinRule
   district?: { _id: string; name: string } | null
   local_body?: string
+  country?: string
+  region?: string
+  rules?: string
+  registration_number?: string
+  registration_certificate?: { name?: string; url?: string; size?: number }
+  invited_members?: InvitedMember[]
+  change_request?: { fields?: string[]; note?: string; requested_at?: string }
+  suspension?: { reason?: string; message?: string; at?: string }
+  created_by_admin?: boolean
   email?: string
   phone?: string
   address?: string
@@ -67,7 +115,9 @@ export interface Community {
   rejection_reason?: string
   rejection_message?: string
   approved_at?: string
-  admins?: CommunityUserRef[]
+  admins?: CommunityAdminRef[]
+  co_admins?: CommunityAdminRef[]
+  creator?: CommunityUserRef | null
   createdAt: string
   updatedAt: string
 }
@@ -75,6 +125,7 @@ export interface Community {
 export interface CommunityMember {
   _id: string
   role: CommunityMemberRole
+  is_creator?: boolean
   designation?: string
   status: 'pending' | 'active' | 'removed'
   drives_attended: number
@@ -82,10 +133,19 @@ export interface CommunityMember {
   user: CommunityUserRef
 }
 
+export interface CommunityComment {
+  _id: string
+  user?: CommunityUserRef
+  text: string
+  createdAt: string
+}
+
 export interface CommunityPost {
   _id: string
-  community: string
+  community: string | { _id: string; name: string; logo?: string }
   author?: CommunityUserRef
+  comments?: CommunityComment[]
+  is_green_keralam?: boolean
   caption?: string
   media?: string[]
   tag?: string
@@ -96,13 +156,34 @@ export interface CommunityPost {
 }
 
 export interface CommunityStats {
-  total: number
-  total_change: number
-  new_this_month: number
-  new_this_month_change: number
+  created: number
+  created_change: number
+  approved: number
+  approved_change: number
+  active_members: number
+  active_members_change: number
+  posts_per_week: number
+  posts_per_week_change: number
   pending: number
-  green_partners: number
-  green_partners_change: number
+  open_reports: number
+}
+
+export type ReportTargetType = 'post' | 'community' | 'comment'
+export type ReportStatus = 'open' | 'kept' | 'removed' | 'actioned'
+export type ReportAction = 'keep' | 'remove' | 'hide_community' | 'suspend_community'
+
+export interface CommunityReport {
+  _id: string
+  target_type: ReportTargetType
+  community?: { _id: string; name: string; logo?: string; status: CommunityStatus } | null
+  post?: string | null
+  comment_id?: string | null
+  content_preview: string
+  report_count: number
+  top_reason: string
+  status: ReportStatus
+  action?: string
+  last_reported_at: string
 }
 
 export interface CommunityQueryParams {
@@ -112,7 +193,17 @@ export interface CommunityQueryParams {
   status?: string
   category?: string
   district?: string
+  type?: string
+  country?: string
   view?: 'all' | 'requests'
+}
+
+export interface ReportQueryParams {
+  page_no?: number
+  limit?: number
+  search?: string
+  status?: string
+  type?: string
 }
 
 export interface CommunitySubListParams {
@@ -123,6 +214,13 @@ export interface CommunitySubListParams {
 
 export interface CommunityFormData {
   name?: string
+  country?: string
+  region?: string
+  rules?: string
+  registration_number?: string
+  registration_certificate?: { name?: string; url?: string; size?: number }
+  invited_members?: InvitedMember[]
+  co_admins?: string[]
   category?: string
   about?: string
   logo?: string
@@ -138,9 +236,13 @@ export interface CommunityFormData {
 }
 
 export interface CommunityStatusPayload {
-  status: 'active' | 'rejected' | 'suspended'
+  status: 'active' | 'rejected' | 'suspended' | 'hidden' | 'changes_requested'
   rejection_reason?: string
   rejection_message?: string
+  change_fields?: string[]
+  change_note?: string
+  suspend_reason?: string
+  suspend_message?: string
 }
 
 export interface ApiResponse<T> {
