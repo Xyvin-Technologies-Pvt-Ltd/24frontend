@@ -400,7 +400,7 @@ export const formatSubmitted = (value?: string) => {
   const now = new Date()
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const startOfYesterday = new Date(startOfToday.getTime() - 86400000)
-  const time = date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })
+  const time = date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toUpperCase()
   if (date >= startOfToday) return `Today, ${time}`
   if (date >= startOfYesterday) return "Yesterday"
   return date.toLocaleDateString("en-IN", { day: "numeric", month: "short" })

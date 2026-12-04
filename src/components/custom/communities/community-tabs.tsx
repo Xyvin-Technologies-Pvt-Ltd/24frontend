@@ -1,9 +1,12 @@
-import { useDeferredValue, useState } from "react"
+import { useDeferredValue, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import {
   Archive,
+  CalendarCheck,
   Download,
   Eye,
+  FileText,
+  Loader2,
   Mail,
   MapPin,
   MoreVertical,
@@ -31,15 +34,18 @@ import {
 } from "@/components/custom/shared"
 import { DriveStatusPill, driveLocation, formatDriveDateTime } from "@/components/custom/greenKerala/drive-status"
 import { MemberRolePill, PostStatusPill } from "./community-status"
+import { ViewPostModal } from "./moderation-modals"
 import {
   useCommunityDrives,
   useCommunityMembers,
   useCommunityPosts,
+  useUpdateCommunity,
   useUpdateCommunityMember,
   useUpdateCommunityPost,
 } from "@/hooks/useCommunities"
 import { greenKeralaService } from "@/services/greenKeralaService"
-import { COMMUNITY_JOIN_RULES, type Community, type CommunityMember, type CommunityPost } from "@/types/community"
+import { uploadService } from "@/services/uploadService"
+import { COMMUNITY_JOIN_RULES, type Community, type CommunityMember, type CommunityMemberRole, type CommunityPost } from "@/types/community"
 
 interface ToastFns {
   success: (title: string, message?: string) => void
@@ -50,8 +56,35 @@ interface ToastFns {
 // Overview
 // -----------------------------------------------------------------------------
 
-export function CommunityOverviewTab({ community }: { community: Community }) {
+const formatBytes = (bytes = 0) =>
+  bytes > 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : bytes ? `${Math.max(1, Math.round(bytes / 1024))} KB` : ""
+
+export function CommunityOverviewTab({ community, success, showError }: { community: Community } & ToastFns) {
   const joinRule = COMMUNITY_JOIN_RULES.find((r) => r.value === community.who_can_join)?.label.toLowerCase()
+  const updateMutation = useUpdateCommunity()
+  const [isUploading, setIsUploading] = useState(false)
+  const certInput = useRef<HTMLInputElement>(null)
+  const certificate = community.registration_certificate
+  const people = [...(community.admins || []), ...(community.co_admins || [])]
+
+  const replaceCertificate = async (file?: File) => {
+    if (!file) return
+    setIsUploading(true)
+    try {
+      const result = await uploadService.uploadFile(file, "communities")
+      await updateMutation.mutateAsync({
+        id: community._id,
+        data: { registration_certificate: { name: file.name, url: result.data.url, size: file.size } },
+      })
+      success("Certificate updated")
+    } catch (err) {
+      showError("Upload failed", getErrorMessage(err, "Unable to replace the certificate."))
+    } finally {
+      setIsUploading(false)
+      if (certInput.current) certInput.current.value = ""
+    }
+  }
+
   return (
     <div>
       <div className="mb-5 rounded-xl border border-[#F1F1F1] px-4 py-3">
@@ -62,7 +95,9 @@ export function CommunityOverviewTab({ community }: { community: Community }) {
       <div className="mb-6 grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-3">
         <InfoLine icon={<Tag className="h-3.5 w-3.5" />}>{community.category}</InfoLine>
         <InfoLine icon={<MapPin className="h-3.5 w-3.5" />}>
-          {[community.local_body, community.district?.name].filter(Boolean).join(", ") || "—"}
+          {[community.local_body, community.district?.name || community.region, community.country !== "India" ? community.country : ""]
+            .filter(Boolean)
+            .join(", ") || "—"}
         </InfoLine>
         <InfoLine icon={<Users className="h-3.5 w-3.5" />}>
           {community.member_count} members{joinRule ? ` · ${joinRule}` : ""}
@@ -70,24 +105,77 @@ export function CommunityOverviewTab({ community }: { community: Community }) {
         <InfoLine icon={<Phone className="h-3.5 w-3.5" />}>{community.phone || "—"}</InfoLine>
         <InfoLine icon={<Mail className="h-3.5 w-3.5" />}>{community.email || "—"}</InfoLine>
         <InfoLine icon={<MapPin className="h-3.5 w-3.5" />}>{community.address || "—"}</InfoLine>
+        <InfoLine icon={<CalendarCheck className="h-3.5 w-3.5" />}>
+          {community.approved_at
+            ? `Approved ${new Date(community.approved_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+            : "—"}
+        </InfoLine>
       </div>
 
+      {community.rules && (
+        <div className="mb-6">
+          <p className="mb-1 text-xs font-medium text-[#161616]">Community rules</p>
+          <p className="text-xs text-[#303030]">{community.rules}</p>
+        </div>
+      )}
+
       <p className="mb-2 text-xs font-medium text-[#161616]">Admins</p>
-      {community.admins?.length ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {community.admins.map((admin) => (
+      {people.length ? (
+        <div className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {people.map((admin) => (
             <div key={admin._id} className="flex items-center gap-3 rounded-xl border border-[#F1F1F1] px-3 py-2.5">
               <InitialsBadge name={admin.name} image={admin.image} rounded="circle" soft />
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium text-[#161616]">{admin.name}</p>
-                <p className="text-[11px] text-[#9C9C9C]">Admin{admin.phone ? ` · ${admin.phone}` : ""}</p>
+                <p className="text-[11px] text-[#9C9C9C]">
+                  {admin.is_creator ? "Creator · Admin" : admin.role === "co_admin" ? "Co-admin" : "Admin"}
+                </p>
               </div>
             </div>
           ))}
         </div>
       ) : (
-        <p className="text-xs text-[#9C9C9C]">No admins assigned yet.</p>
+        <p className="mb-6 text-xs text-[#9C9C9C]">No admins assigned yet.</p>
       )}
+
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div>
+          <p className="mb-2 text-xs font-medium text-[#161616]">Registration Certificate</p>
+          {certificate?.url ? (
+            <div className="flex items-center gap-3 rounded-xl border border-[#F1F1F1] px-3 py-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-500">
+                <FileText className="h-4 w-4 text-white" />
+              </div>
+              <a href={certificate.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium text-[#161616] hover:underline">{certificate.name || "Registration certificate"}</p>
+                {certificate.size ? <p className="text-[11px] text-[#9C9C9C]">{formatBytes(certificate.size)}</p> : null}
+              </a>
+              <button
+                onClick={() => certInput.current?.click()}
+                disabled={isUploading}
+                className="flex items-center gap-1 text-xs text-[#3B82C4] hover:underline"
+              >
+                {isUploading && <Loader2 className="h-3 w-3 animate-spin" />}
+                Replace
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => certInput.current?.click()}
+              disabled={isUploading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#D0D7E5] px-3 py-4 text-xs text-[#8FA3C7]"
+            >
+              {isUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+              Upload certificate (PDF or photo)
+            </button>
+          )}
+          <input ref={certInput} type="file" accept="application/pdf,image/png,image/jpeg" className="hidden" onChange={(e) => replaceCertificate(e.target.files?.[0])} />
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-medium text-[#161616]">Registration Number</p>
+          <p className="text-xs text-[#303030]">{community.registration_number || "—"}</p>
+        </div>
+      </div>
     </div>
   )
 }
@@ -112,11 +200,11 @@ export function CommunityMembersTab({ communityId, success, showError }: { commu
   const memberMutation = useUpdateCommunityMember()
   const members = data?.data || []
 
-  const toggleAdmin = async (member: CommunityMember) => {
-    const role = member.role === "admin" ? "member" : "admin"
+  const setRole = async (member: CommunityMember, role: CommunityMemberRole) => {
+    const label = { admin: "an admin", co_admin: "a co-admin", member: "a member" }[role]
     try {
       await memberMutation.mutateAsync({ id: communityId, memberId: member._id, payload: { role } })
-      success(role === "admin" ? "Admin added" : "Admin removed", `${member.user.name} is now ${role === "admin" ? "an admin" : "a member"}.`)
+      success("Role updated", `${member.user.name} is now ${label}.`)
     } catch (err) {
       showError("Action failed", getErrorMessage(err, "Unable to update member."))
     }
@@ -161,7 +249,7 @@ export function CommunityMembersTab({ communityId, success, showError }: { commu
                       <span className="font-medium text-[#161616]">{member.user.name}</span>
                     </div>
                   </td>
-                  <td className={tdClass}><MemberRolePill role={member.role} /></td>
+                  <td className={tdClass}><MemberRolePill role={member.role} isCreator={member.is_creator} /></td>
                   <td className={tdClass}>{formatMonthYear(member.joined_at)}</td>
                   <td className={tdClass}>{member.drives_attended}</td>
                   <td className={`${tdClass} text-right`}>
@@ -173,13 +261,33 @@ export function CommunityMembersTab({ communityId, success, showError }: { commu
                         <DropdownMenuItem className="text-xs" onClick={() => setViewing(member)}>
                           <User className="h-3.5 w-3.5" /> View profile
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="text-xs" onClick={() => toggleAdmin(member)}>
-                          {member.role === "admin" ? <ShieldOff className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
-                          {member.role === "admin" ? "Remove admin" : "Make admin"}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem className="text-xs text-red-600" onClick={() => setRemoving(member)}>
-                          <UserMinus className="h-3.5 w-3.5" /> Remove from community
-                        </DropdownMenuItem>
+                        {!member.is_creator && (
+                          <>
+                            {member.role === "co_admin" ? (
+                              <DropdownMenuItem className="text-xs" onClick={() => setRole(member, "member")}>
+                                <ShieldOff className="h-3.5 w-3.5" /> Remove co-admin
+                              </DropdownMenuItem>
+                            ) : (
+                              member.role !== "admin" && (
+                                <DropdownMenuItem className="text-xs" onClick={() => setRole(member, "co_admin")}>
+                                  <ShieldCheck className="h-3.5 w-3.5" /> Make co-admin
+                                </DropdownMenuItem>
+                              )
+                            )}
+                            {member.role === "admin" ? (
+                              <DropdownMenuItem className="text-xs" onClick={() => setRole(member, "member")}>
+                                <ShieldOff className="h-3.5 w-3.5" /> Remove admin
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem className="text-xs" onClick={() => setRole(member, "admin")}>
+                                <ShieldCheck className="h-3.5 w-3.5" /> Make admin
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem className="text-xs text-red-600" onClick={() => setRemoving(member)}>
+                              <UserMinus className="h-3.5 w-3.5" /> Remove from community
+                            </DropdownMenuItem>
+                          </>
+                        )}
                       </DropdownMenu>
                     </div>
                   </td>
@@ -198,7 +306,7 @@ export function CommunityMembersTab({ communityId, success, showError }: { commu
               <InitialsBadge name={viewing.user.name} image={viewing.user.image} size="lg" rounded="circle" soft />
               <div>
                 <p className="text-sm font-semibold text-[#161616]">{viewing.user.name}</p>
-                <MemberRolePill role={viewing.role} />
+                <MemberRolePill role={viewing.role} isCreator={viewing.is_creator} />
               </div>
             </div>
             <div className="space-y-2">
@@ -330,28 +438,7 @@ export function CommunityPostsTab({ communityId, success, showError }: { communi
       </div>
       <TablePagination page={page} rowsPerPage={rowsPerPage} totalCount={data?.total_count || 0} onPageChange={setPage} onRowsPerPageChange={setRowsPerPage} />
 
-      {viewing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setViewing(null)}>
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-center gap-3">
-              <InitialsBadge name={viewing.author?.name || "?"} image={viewing.author?.image} rounded="circle" soft />
-              <div>
-                <p className="text-sm font-medium text-[#161616]">{viewing.author?.name}</p>
-                <p className="text-[11px] text-[#9C9C9C]">{new Date(viewing.createdAt).toLocaleString("en-IN")}</p>
-              </div>
-            </div>
-            {viewing.media?.length ? (
-              <div className="mb-3 grid grid-cols-2 gap-2">
-                {viewing.media.map((url) => (
-                  <img key={url} src={url} alt="" className="h-32 w-full rounded-lg object-cover" />
-                ))}
-              </div>
-            ) : null}
-            <p className="text-sm text-[#303030]">{viewing.caption}</p>
-            <p className="mt-3 text-[11px] text-[#9C9C9C]">{viewing.like_count} likes · {viewing.comment_count} comments</p>
-          </div>
-        </div>
-      )}
+      <ViewPostModal postId={viewing?._id || null} onClose={() => setViewing(null)} />
 
       <ConfirmationModal
         isOpen={Boolean(removing)}

@@ -7,10 +7,14 @@ import type {
   CommunityMemberRole,
   CommunityPost,
   CommunityPostStatus,
+  CommunityReport,
+  ReportAction,
+  ReportQueryParams,
   CommunityQueryParams,
   CommunityStats,
   CommunityStatusPayload,
   CommunitySubListParams,
+  CommunityUserRef,
 } from "@/types/community"
 import type { GreenDrive } from "@/types/green-kerala"
 
@@ -24,6 +28,34 @@ export const communityService = {
     params: CommunityQueryParams = {}
   ): Promise<ApiResponse<Community[]>> => {
     const response = await api.get("/community/admin/all", { params })
+    return response.data
+  },
+
+  createCommunity: async (data: CommunityFormData): Promise<ApiResponse<Community>> => {
+    const response = await api.post("/community/admin", data)
+    return response.data
+  },
+
+  getReports: async (params: ReportQueryParams = {}): Promise<ApiResponse<CommunityReport[]>> => {
+    const response = await api.get("/community/admin/reports", { params })
+    return response.data
+  },
+
+  resolveReport: async (
+    reportId: string,
+    payload: { action: ReportAction; suspend_reason?: string; suspend_message?: string }
+  ): Promise<ApiResponse<CommunityReport>> => {
+    const response = await api.put(`/community/admin/reports/${reportId}`, payload)
+    return response.data
+  },
+
+  searchUsers: async (search: string): Promise<ApiResponse<CommunityUserRef[]>> => {
+    const response = await api.get("/community/admin/user-search", { params: { search } })
+    return response.data
+  },
+
+  getPost: async (postId: string): Promise<ApiResponse<CommunityPost>> => {
+    const response = await api.get(`/community/admin/posts/${postId}`)
     return response.data
   },
 
