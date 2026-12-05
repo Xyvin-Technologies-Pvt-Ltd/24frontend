@@ -1,6 +1,7 @@
 import { api } from "@/lib/api"
 import type { ApiResponse } from "@/types/community"
 import type {
+  BadgeTier,
   DriveFormData,
   DriveKitFile,
   DriveKitFormData,
@@ -156,6 +157,17 @@ export const greenKeralaService = {
 
   deleteKitFile: async (id: string): Promise<ApiResponse<undefined>> => {
     const response = await api.delete(`/green-kerala/admin/kit/${id}`)
+    return response.data
+  },
+
+  // Badge tiers
+  getTiers: async (): Promise<ApiResponse<BadgeTier[]>> => {
+    const response = await api.get("/green-kerala/admin/tiers")
+    return response.data
+  },
+
+  updateTiers: async (tiers: BadgeTier[]): Promise<ApiResponse<BadgeTier[]>> => {
+    const response = await api.put("/green-kerala/admin/tiers", { tiers })
     return response.data
   },
 }

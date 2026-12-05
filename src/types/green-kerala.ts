@@ -13,6 +13,12 @@ export type DrivePhotoType = 'spot' | 'before' | 'after' | 'gallery'
 export type SpotReportStatus = 'pending' | 'approved' | 'rejected' | 'resolved' | 'deleted'
 export type DriveKitFormat = 'banner' | 'poster' | 'social_post' | 'story'
 
+export interface BadgeTier {
+  level?: number
+  name: string
+  min: number
+}
+
 export const KIT_FORMATS: { value: DriveKitFormat; label: string }[] = [
   { value: 'banner', label: 'Banner' },
   { value: 'poster', label: 'Poster' },

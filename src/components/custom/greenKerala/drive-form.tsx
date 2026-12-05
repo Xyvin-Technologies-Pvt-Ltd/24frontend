@@ -158,6 +158,24 @@ export function DriveForm() {
     setShowMapFields(drive.spot?.latitude != null)
   }, [drive])
 
+  const parseMapsInput = (raw: string) => {
+    const text = raw.trim()
+    if (!text) return null
+    const patterns = [
+      /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+      /[?&](?:q|query|ll|destination)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+      /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+      /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/,
+    ]
+    for (const pattern of patterns) {
+      const match = text.match(pattern)
+      if (match) {
+        return { lat: match[1], lng: match[2] }
+      }
+    }
+    return null
+  }
+
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }))
 
@@ -317,10 +335,37 @@ export function DriveForm() {
                   </button>
                 </div>
                 {showMapFields && (
-                  <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
-                    <input className={fieldClass} placeholder="Address / landmark" value={form.spot_address} onChange={(e) => update("spot_address", e.target.value)} />
-                    <input className={fieldClass} placeholder="Latitude" inputMode="decimal" value={form.latitude} onChange={(e) => update("latitude", e.target.value)} />
-                    <input className={fieldClass} placeholder="Longitude" inputMode="decimal" value={form.longitude} onChange={(e) => update("longitude", e.target.value)} />
+                  <div className="mt-2 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        className={`${fieldClass} flex-1`}
+                        placeholder="Paste Google Maps link or lat, lng to auto-fill"
+                        onChange={(e) => {
+                          const parsed = parseMapsInput(e.target.value)
+                          if (parsed) {
+                            setForm((prev) => ({
+                              ...prev,
+                              latitude: parsed.lat,
+                              longitude: parsed.lng,
+                            }))
+                            success("Coordinates extracted", `${parsed.lat}, ${parsed.lng}`)
+                          }
+                        }}
+                      />
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(form.spot_name || form.spot_address || "Kerala")}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-lg border border-gray-200 px-3 py-2 text-xs text-[#3B82C4] hover:bg-gray-50"
+                      >
+                        Open Google Maps
+                      </a>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                      <input className={fieldClass} placeholder="Address / landmark" value={form.spot_address} onChange={(e) => update("spot_address", e.target.value)} />
+                      <input className={fieldClass} placeholder="Latitude" inputMode="decimal" value={form.latitude} onChange={(e) => update("latitude", e.target.value)} />
+                      <input className={fieldClass} placeholder="Longitude" inputMode="decimal" value={form.longitude} onChange={(e) => update("longitude", e.target.value)} />
+                    </div>
                   </div>
                 )}
               </Field>

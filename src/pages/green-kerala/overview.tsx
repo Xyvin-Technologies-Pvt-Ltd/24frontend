@@ -1,15 +1,48 @@
+import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { ChevronRight, ImageIcon, Plus } from "lucide-react"
+import { Award, ChevronRight, ImageIcon, Loader2, Plus, Trash2, X } from "lucide-react"
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { TopBar } from "@/components/custom/top-bar"
 import { Button } from "@/components/ui/button"
-import { BreadcrumbTrail, Panel, StatTile } from "@/components/custom/shared"
+import { ToastContainer } from "@/components/ui/toast"
+import { BreadcrumbTrail, Panel, StatTile, fieldClass, getErrorMessage } from "@/components/custom/shared"
 import { organiserName } from "@/components/custom/greenKerala/drive-status"
-import { useGreenOverview } from "@/hooks/useGreenKerala"
+import { useToast } from "@/hooks/useToast"
+import { useBadgeTiers, useGreenOverview, useUpdateBadgeTiers } from "@/hooks/useGreenKerala"
+import type { BadgeTier } from "@/types/green-kerala"
 
 export function GreenKeralaOverviewPage() {
   const navigate = useNavigate()
+  const { toasts, removeToast, success, error: showError } = useToast()
   const { data, isLoading } = useGreenOverview()
+  const { data: tiersResponse } = useBadgeTiers()
+  const updateTiersMutation = useUpdateBadgeTiers()
+
+  const [isTiersOpen, setIsTiersOpen] = useState(false)
+  const [tierDrafts, setTierDrafts] = useState<BadgeTier[]>([])
+
+  useEffect(() => {
+    if (isTiersOpen && tiersResponse?.data) {
+      setTierDrafts(tiersResponse.data.map((t) => ({ name: t.name, min: t.min })))
+    }
+  }, [isTiersOpen, tiersResponse])
+
+  const handleSaveTiers = async () => {
+    const cleaned = tierDrafts
+      .map((t) => ({ name: t.name.trim(), min: Math.max(0, Number(t.min) || 0) }))
+      .filter((t) => t.name.length > 0)
+    if (cleaned.length === 0) {
+      showError("Add at least one badge tier")
+      return
+    }
+    try {
+      await updateTiersMutation.mutateAsync(cleaned)
+      success("Badge tiers updated")
+      setIsTiersOpen(false)
+    } catch (err) {
+      showError("Save failed", getErrorMessage(err, "Unable to update badge tiers."))
+    }
+  }
   const overview = data?.data
   const months = overview?.drives_per_month || []
   const current = months[months.length - 1]
@@ -21,13 +54,23 @@ export function GreenKeralaOverviewPage() {
       <div className="flex-1 overflow-y-auto bg-gray-50 pt-[100px] pr-8 pb-8 pl-0">
         <div className="mb-5 flex items-center justify-between">
           <BreadcrumbTrail items={[{ label: "Clean Green Keralam" }, { label: "Overview" }]} />
-          <Button
-            onClick={() => navigate("/green-kerala/drives/new")}
-            className="flex items-center gap-2 rounded-full bg-black px-5 text-xs text-white hover:bg-gray-800"
-          >
-            <Plus className="h-4 w-4" />
-            Add New Drive
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setIsTiersOpen(true)}
+              className="flex items-center gap-2 rounded-full border-gray-200 bg-white px-4 text-xs text-[#161616] hover:bg-gray-100"
+            >
+              <Award className="h-3.5 w-3.5" />
+              Badge Tiers
+            </Button>
+            <Button
+              onClick={() => navigate("/green-kerala/drives/new")}
+              className="flex items-center gap-2 rounded-full bg-black px-5 text-xs text-white hover:bg-gray-800"
+            >
+              <Plus className="h-4 w-4" />
+              Add New Drive
+            </Button>
+          </div>
         </div>
 
         <div className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -152,6 +195,104 @@ export function GreenKeralaOverviewPage() {
           </div>
         </div>
       </div>
+
+      {isTiersOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-[#161616]">Badge Tiers</h3>
+                <p className="text-xs text-[#9C9C9C]">Set the badge names and minimum drives attended.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTiersOpen(false)}
+                className="rounded-full p-1 text-gray-500 hover:bg-gray-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[320px] space-y-2.5 overflow-y-auto pr-1">
+              {tierDrafts.map((tier, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    className={`${fieldClass} flex-1`}
+                    placeholder="Tier name (e.g. Sprout)"
+                    value={tier.name}
+                    onChange={(e) =>
+                      setTierDrafts((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                      )
+                    }
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    className={`${fieldClass} w-28`}
+                    placeholder="Min drives"
+                    value={tier.min}
+                    onChange={(e) =>
+                      setTierDrafts((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, min: Math.max(0, Number(e.target.value) || 0) } : item
+                        )
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setTierDrafts((prev) => prev.filter((_, i) => i !== idx))}
+                    disabled={tierDrafts.length <= 1}
+                    className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 flex items-center justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  setTierDrafts((prev) => [
+                    ...prev,
+                    { name: "", min: (prev[prev.length - 1]?.min ?? 0) + 3 },
+                  ])
+                }
+                disabled={tierDrafts.length >= 8}
+                className="rounded-full border-gray-200 px-4 text-xs"
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Add tier
+              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsTiersOpen(false)}
+                  className="rounded-full border-gray-200 px-5 text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleSaveTiers}
+                  disabled={updateTiersMutation.isPending}
+                  className="flex items-center gap-1.5 rounded-full bg-black px-5 text-xs text-white hover:bg-gray-800"
+                >
+                  {updateTiersMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Save
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   )
 }

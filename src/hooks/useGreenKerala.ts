@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { greenKeralaService } from "@/services/greenKeralaService"
 import { communityKeys } from "@/hooks/useCommunities"
 import type {
+  BadgeTier,
   DriveFormData,
   DriveKitFormData,
   DrivePhotoType,
@@ -24,6 +25,7 @@ export const greenKeralaKeys = {
     [...greenKeralaKeys.all, "spot-reports", params] as const,
   kit: () => [...greenKeralaKeys.all, "kit"] as const,
   kitFile: (id: string) => [...greenKeralaKeys.kit(), id] as const,
+  tiers: () => [...greenKeralaKeys.all, "tiers"] as const,
 }
 
 export const useGreenOverview = () =>
@@ -211,6 +213,22 @@ export const useDeleteKitFile = () => {
     mutationFn: (id: string) => greenKeralaService.deleteKitFile(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: greenKeralaKeys.kit() })
+    },
+  })
+}
+
+export const useBadgeTiers = () =>
+  useQuery({
+    queryKey: greenKeralaKeys.tiers(),
+    queryFn: () => greenKeralaService.getTiers(),
+  })
+
+export const useUpdateBadgeTiers = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (tiers: BadgeTier[]) => greenKeralaService.updateTiers(tiers),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: greenKeralaKeys.tiers() })
     },
   })
 }
