@@ -33,7 +33,7 @@ const permissionsList = [
   { id: "financial_programmes_management", name: "Financial Programmes" },
   { id: "feed_management", name: "Feed Management" },
   { id: "feedback_management", name: "Feedback" },
-  { id: "associations_management", name: "Associations" },
+  // { id: "associations_management", name: "Associations" }, // Associations module is hidden for now
   { id: "communities_management", name: "Communities" },
   { id: "green_kerala_management", name: "Clean Green Keralam" },
   { id: "app_settings_management", name: "Application Settings" },

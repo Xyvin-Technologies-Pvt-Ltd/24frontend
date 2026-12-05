@@ -12,7 +12,7 @@ import {
   LogOut,
   Image,
   BriefcaseBusiness,
-  Building2,
+  // Building2, // Associations module is hidden for now
   UsersRound,
   Leaf,
 } from "lucide-react"
@@ -99,13 +99,13 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
         const role = (user.role || '').toLowerCase()
         const isSuper = role === 'super admin' || user.is_super_admin === true
 
-        // Ensure associations_management is in user permissions
-        if (Array.isArray(user.permissions) && !user.permissions.includes('associations_management_view')) {
-          user.permissions.push('associations_management_view', 'associations_management_modify')
-          try {
-            localStorage.setItem('authUser', JSON.stringify(user))
-          } catch (_) {}
-        }
+        // Associations module is hidden for now — this used to give every admin its permissions
+        // if (Array.isArray(user.permissions) && !user.permissions.includes('associations_management_view')) {
+        //   user.permissions.push('associations_management_view', 'associations_management_modify')
+        //   try {
+        //     localStorage.setItem('authUser', JSON.stringify(user))
+        //   } catch (_) {}
+        // }
 
         return { userPermissions: user.permissions || [], isSuperAdmin: isSuper }
       }
@@ -116,7 +116,7 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
   })()
 
   const hasPermission = (permissionId: string) => {
-    if (permissionId === 'associations_management') return true
+    // if (permissionId === 'associations_management') return true // Associations module is hidden for now
     if (isSuperAdmin) return true
     return userPermissions.some((p: string) => p === `${permissionId}_view` || p === `${permissionId}_modify`)
   }
@@ -134,7 +134,7 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
   const showContentManagement = showEvents || showPromotions || showResources || showCampaigns || showNotifications || showSurveys || showVoting
 
   const showFinancialProgrammes = hasPermission("financial_programmes_management")
-  const showAssociations = hasPermission("associations_management")
+  // const showAssociations = hasPermission("associations_management") // Associations module is hidden for now
   const showCommunities = hasPermission("communities_management")
   const showGreenKerala = hasPermission("green_kerala_management")
   const showFeedManagement = hasPermission("feed_management")
@@ -277,6 +277,7 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
           />
         )}
 
+        {/* Associations module is hidden for now
         {showAssociations && (
           <NavigationItem
             icon={<Building2 className="w-6 h-6 text-gray-800" />}
@@ -285,6 +286,7 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
             onClick={() => handleNavigation("associations")}
           />
         )}
+        */}
 
         {showCommunities && (
           <NavigationItem
