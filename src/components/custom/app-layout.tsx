@@ -22,7 +22,7 @@ import { FeedbackPage } from "@/pages/feedback"
 import { RoleManagementPage } from "@/pages/settings/role-management"
 import { ApplicationSettingsPage } from "@/pages/settings/app-settings"
 import { JobProvidersPage } from "@/pages/job-providers"
-import { AssociationsPage } from "@/pages/associations"
+// import { AssociationsPage } from "@/pages/associations" // Associations module is hidden for now
 import { CommunitiesPage } from "@/pages/communities"
 import { GreenKeralaPage } from "@/pages/green-kerala"
 
@@ -58,8 +58,8 @@ export function AppLayout() {
       setCurrentPage('voting')
     } else if (path.startsWith('/financial-programmes')) {
       setCurrentPage('financial-programmes')
-    } else if (path.startsWith('/associations')) {
-      setCurrentPage('associations')
+    // } else if (path.startsWith('/associations')) { // Associations module is hidden for now
+    //   setCurrentPage('associations')
     } else if (path.startsWith('/communities')) {
       setCurrentPage('communities')
     } else if (path.startsWith('/green-kerala/drives') || path.startsWith('/green-kerala/requests')) {
@@ -131,9 +131,9 @@ export function AppLayout() {
       case "financial-programmes":
         navigate("/financial-programmes")
         break
-      case "associations":
-        navigate("/associations")
-        break
+      // case "associations": // Associations module is hidden for now
+      //   navigate("/associations")
+      //   break
       case "communities":
         navigate("/communities")
         break
@@ -199,7 +199,9 @@ export function AppLayout() {
           <Route path="/job-providers" element={<JobProvidersPage />} />
           <Route path="/events/*" element={<EventsPage />} />
           <Route path="/financial-programmes" element={<FinancialProgrammesPage />} />
+          {/* Associations module is hidden for now
           <Route path="/associations" element={<AssociationsPage />} />
+          */}
           <Route path="/communities/*" element={<CommunitiesPage />} />
           <Route path="/green-kerala/*" element={<GreenKeralaPage />} />
           <Route path="/feed-management" element={<FeedManagementPage />} />
