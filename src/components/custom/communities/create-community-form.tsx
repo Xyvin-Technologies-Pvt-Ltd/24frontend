@@ -21,6 +21,13 @@ import {
 
 const DRAFT_KEY = "communityCreateDraft"
 
+//* every new community starts with at least this many invited members
+const MIN_INVITES = 2
+const emptyInvite = (): InvitedMember => ({ name: "", phone: "", role: "member" })
+const MIN_INVITES_ROWS: InvitedMember[] = Array.from({ length: MIN_INVITES }, emptyInvite)
+const padInvites = (list: InvitedMember[]) =>
+  list.length >= MIN_INVITES ? list : [...list, ...Array.from({ length: MIN_INVITES - list.length }, emptyInvite)]
+
 interface Details {
   name: string
   category: string
@@ -123,7 +130,7 @@ export function CreateCommunityForm() {
   const [certificate, setCertificate] = useState<CertificateValue>({})
   const [admins, setAdmins] = useState<CommunityUserRef[]>([])
   const [coAdmins, setCoAdmins] = useState<CommunityUserRef[]>([])
-  const [invites, setInvites] = useState<InvitedMember[]>([])
+  const [invites, setInvites] = useState<InvitedMember[]>(MIN_INVITES_ROWS)
 
   useEffect(() => {
     const draft = readDraft()
@@ -132,7 +139,7 @@ export function CreateCommunityForm() {
       setCertificate(draft.certificate || {})
       setAdmins(draft.admins || [])
       setCoAdmins(draft.coAdmins || [])
-      setInvites(draft.invites || [])
+      setInvites(padInvites(draft.invites || []))
       info("Draft restored", "We loaded the community you saved as a draft.")
     }
   }, [info])
@@ -163,6 +170,9 @@ export function CreateCommunityForm() {
     if (!admins.length) return "Pick at least one admin. The first one becomes the creator."
     const bad = invites.find((m) => m.phone.trim() && !/^\+?[0-9 ]{7,16}$/.test(m.phone.trim()))
     if (bad) return `Check the phone number for ${bad.name || "an invited member"}`
+    const phones = invites.map((m) => m.phone.replace(/\s/g, "")).filter(Boolean)
+    if (phones.length < MIN_INVITES) return `Invite at least ${MIN_INVITES} members to create a community`
+    if (new Set(phones).size !== phones.length) return "Each invited member needs a different phone number"
     return null
   }
 
@@ -341,7 +351,7 @@ export function CreateCommunityForm() {
                 <PeoplePicker value={coAdmins} onChange={setCoAdmins} search={searchUsers} queryKey="create-coadmins" placeholder="Search MMC members" />
               </FormField>
 
-              <FormField label="Invite members" hint="optional">
+              <FormField label="Invite members" required hint={`at least ${MIN_INVITES}`}>
                 <div className="space-y-2">
                   {invites.map((m, i) => (
                     <div key={i} className="flex items-center gap-2">
@@ -370,7 +380,9 @@ export function CreateCommunityForm() {
                       <button
                         type="button"
                         onClick={() => setInvites((prev) => prev.filter((_, j) => j !== i))}
-                        className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-red-600"
+                        disabled={invites.length <= MIN_INVITES}
+                        title={invites.length <= MIN_INVITES ? `At least ${MIN_INVITES} members are required` : undefined}
+                        className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-400"
                         aria-label="Remove invite"
                       >
                         <Trash2 className="h-4 w-4" />
