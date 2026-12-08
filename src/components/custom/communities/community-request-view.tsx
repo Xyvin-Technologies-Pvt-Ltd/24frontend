@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import { FileText, Globe2, Mail, MapPin, Phone, Tag, Users } from "lucide-react"
+import { Eye, FileBadge, FileText, Globe2, Hash, Mail, MapPin, Phone, Tag, Users } from "lucide-react"
 import { TopBar } from "@/components/custom/top-bar"
 import { Button } from "@/components/ui/button"
 import { ConfirmationModal } from "@/components/custom/confirmation-modal"
 import { ToastContainer } from "@/components/ui/toast"
 import {
   BreadcrumbTrail,
+  DetailItem,
   InfoLine,
   InitialsBadge,
   Panel,
@@ -53,10 +54,7 @@ export function CommunityRequestView() {
   const certificate = community?.registration_certificate?.url
     ? community.registration_certificate
     : null
-  const documents = [
-    ...(certificate ? [{ name: certificate.name || "Registration certificate", url: certificate.url as string }] : []),
-    ...(community?.documents || []),
-  ]
+  const documents = community?.documents || []
 
   return (
     <div className="flex h-screen flex-col">
@@ -78,6 +76,11 @@ export function CommunityRequestView() {
           <Panel className="p-12 text-center text-sm text-[#9C9C9C]">Registration request not found.</Panel>
         ) : (
           <>
+            {community.cover_image && (
+              <a href={community.cover_image} target="_blank" rel="noreferrer" title="Open cover photo">
+                <img src={community.cover_image} alt="Cover" className="mb-3 h-36 w-full rounded-2xl object-cover" />
+              </a>
+            )}
             <div className="mb-5 flex items-center justify-between gap-4 rounded-2xl bg-[#EDF1FD] px-6 py-5">
               <div className="flex items-center gap-4">
                 <InitialsBadge name={community.name} image={community.logo} size="lg" rounded="circle" />
@@ -140,26 +143,40 @@ export function CommunityRequestView() {
 
               <div className="mb-5 rounded-xl border border-[#F1F1F1] px-4 py-3">
                 <p className="mb-1 text-[11px] text-[#9C9C9C]">About</p>
-                <p className="text-xs text-[#303030]">{community.about || "—"}</p>
+                <p className="whitespace-pre-line break-words text-xs text-[#303030]">{community.about || "—"}</p>
               </div>
 
-              <div className="mb-6 grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-3">
-                <InfoLine icon={<Tag className="h-3.5 w-3.5" />}>{community.category}</InfoLine>
-                <InfoLine icon={<MapPin className="h-3.5 w-3.5" />}>
-                  {[community.local_body, community.district?.name || community.region].filter(Boolean).join(", ") || "—"}
-                </InfoLine>
-                <InfoLine icon={<Users className="h-3.5 w-3.5" />}>
-                  {community.approx_members ? `About ${community.approx_members} members` : "—"}
-                </InfoLine>
-                <InfoLine icon={<Phone className="h-3.5 w-3.5" />}>{community.phone || "—"}</InfoLine>
-                <InfoLine icon={<Mail className="h-3.5 w-3.5" />}>{community.email || "—"}</InfoLine>
-                <InfoLine icon={<Globe2 className="h-3.5 w-3.5" />}>{community.country || "India"}</InfoLine>
+              <div className="mb-6 grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3">
+                <DetailItem icon={<Tag className="h-3.5 w-3.5" />} label="Category" value={community.category} />
+                <DetailItem
+                  icon={<MapPin className="h-3.5 w-3.5" />}
+                  label="District / Region"
+                  value={[community.local_body, community.district?.name || community.region].filter(Boolean).join(", ")}
+                />
+                <DetailItem icon={<Globe2 className="h-3.5 w-3.5" />} label="Country" value={community.country} />
+                <DetailItem icon={<Phone className="h-3.5 w-3.5" />} label="Phone" value={community.phone} />
+                <DetailItem icon={<Mail className="h-3.5 w-3.5" />} label="Email" value={community.email} />
+                <DetailItem
+                  icon={<Users className="h-3.5 w-3.5" />}
+                  label="Expected members"
+                  value={community.approx_members ? `About ${community.approx_members} members` : ""}
+                />
+                <DetailItem icon={<MapPin className="h-3.5 w-3.5" />} label="Address" value={community.address} />
+                <DetailItem
+                  icon={<Eye className="h-3.5 w-3.5" />}
+                  label="Who can see posts?"
+                  value={
+                    community.who_can_join === "anyone"
+                      ? "Public · anyone on MMC can see posts and join"
+                      : "Private · only members see posts, others send a request"
+                  }
+                />
               </div>
 
               {community.rules && (
                 <div className="mb-6">
                   <p className="mb-1 text-xs font-medium text-[#161616]">Community rules</p>
-                  <p className="text-xs text-[#303030]">{community.rules}</p>
+                  <p className="whitespace-pre-line break-words text-xs text-[#303030]">{community.rules}</p>
                 </div>
               )}
 
@@ -194,13 +211,28 @@ export function CommunityRequestView() {
                 )}
               </div>
 
+              <div className="mb-6 rounded-xl bg-gray-50 px-4 py-3">
+                <p className="mb-3 text-xs font-medium text-[#161616]">Registration details</p>
+                <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3">
+                  <DetailItem icon={<Hash className="h-3.5 w-3.5" />} label="Registration number" value={community.registration_number} />
+                  <DetailItem
+                    icon={<FileBadge className="h-3.5 w-3.5" />}
+                    label="Registration certificate"
+                    value={
+                      certificate ? (
+                        <a href={certificate.url} target="_blank" rel="noreferrer" className="text-[#3B82C4] hover:underline">
+                          {certificate.name || "View certificate"}
+                        </a>
+                      ) : (
+                        ""
+                      )
+                    }
+                  />
+                </div>
+              </div>
+
               <div className="mb-6">
-                <p className="mb-2 text-xs font-medium text-[#161616]">
-                  Documents
-                  {community.registration_number && (
-                    <span className="ml-2 font-normal text-[#9C9C9C]">Registration no. {community.registration_number}</span>
-                  )}
-                </p>
+                <p className="mb-2 text-xs font-medium text-[#161616]">Other documents</p>
                 {documents.length ? (
                   <div className="flex flex-wrap gap-2">
                     {documents.map((doc, index) => (
@@ -243,6 +275,13 @@ export function CommunityRequestView() {
                             <td className={tdClass}>
                               {m.on_platform ? (
                                 <span className="rounded-full bg-[#E6F8ED] px-2.5 py-1 text-[11px] text-[#2AA65A]">On MMC</span>
+                              ) : m.account_status === "incomplete" ? (
+                                <span
+                                  className="rounded-full bg-[#FFF5E8] px-2.5 py-1 text-[11px] text-[#C98A2E]"
+                                  title="This number has an MMC account, but sign-up wasn't finished"
+                                >
+                                  Signup not finished
+                                </span>
                               ) : (
                                 <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] text-gray-500">Not on MMC</span>
                               )}

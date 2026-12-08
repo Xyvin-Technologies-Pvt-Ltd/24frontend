@@ -79,6 +79,7 @@ export interface InvitedMember {
   phone: string
   role: 'co_admin' | 'member'
   on_platform?: boolean
+  account_status?: 'active' | 'incomplete' | 'none'
 }
 
 export interface Community {
