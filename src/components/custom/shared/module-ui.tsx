@@ -385,6 +385,20 @@ export function InfoLine({ icon, children }: { icon: ReactNode; children: ReactN
   )
 }
 
+//* Labelled detail; shows "Not provided" when the value is empty
+export function DetailItem({ icon, label, value }: { icon: ReactNode; label: string; value?: ReactNode }) {
+  const empty = value === undefined || value === null || value === ""
+  return (
+    <div className="flex items-start gap-2 text-xs">
+      <span className="mt-0.5 text-[#9C9C9C]">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-[11px] text-[#9C9C9C]">{label}</p>
+        <p className={empty ? "text-[#B8B8B8]" : "break-words text-[#303030]"}>{empty ? "Not provided" : value}</p>
+      </div>
+    </div>
+  )
+}
+
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------

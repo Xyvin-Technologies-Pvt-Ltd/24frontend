@@ -255,7 +255,7 @@ function CommunitiesList() {
                       <tr className="border-b border-[#F1F1F1]">
                         <th className={thClass}>Community</th>
                         <th className={thClass}>Category</th>
-                        <th className={thClass}>District</th>
+                        <th className={thClass}>Country / Region</th>
                         <th className={thClass}>Registered by</th>
                         <th className={thClass}>Submitted</th>
                         <th className={thClass}>Status</th>
@@ -301,7 +301,7 @@ function CommunitiesList() {
                             </>
                           ) : (
                             <>
-                              <td className={tdClass}>{community.district?.name || community.region || "—"}</td>
+                              <td className={`${tdClass} whitespace-nowrap`}>{communityLocation(community)}</td>
                               <td className={tdClass}>{community.registered_by?.name || "—"}</td>
                               <td className={`${tdClass} whitespace-nowrap`}>{formatSubmitted(community.createdAt)}</td>
                               <td className={tdClass}>
