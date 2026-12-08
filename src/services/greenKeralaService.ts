@@ -51,7 +51,15 @@ export const greenKeralaService = {
 
   updateDrive: async (
     id: string,
-    data: Partial<DriveFormData> & { status?: "scheduled" | "completed" | "cancelled" }
+    data: Partial<DriveFormData> & {
+      status?: "scheduled" | "completed" | "cancelled"
+      results?: {
+        bags_collected?: number
+        area_cleared?: string
+        people_checked_in?: number
+        volunteer_note?: string
+      }
+    }
   ): Promise<ApiResponse<GreenDrive>> => {
     const response = await api.put(`/green-kerala/admin/drives/${id}`, data)
     return response.data

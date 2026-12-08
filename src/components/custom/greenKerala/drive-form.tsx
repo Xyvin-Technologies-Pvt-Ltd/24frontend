@@ -42,6 +42,8 @@ interface FormState {
   end_time: string
   provisions: string[]
   about: string
+  bags_collected: string
+  area_cleared: string
 }
 
 const EMPTY_FORM: FormState = {
@@ -58,6 +60,8 @@ const EMPTY_FORM: FormState = {
   end_time: "10:00",
   provisions: [],
   about: "",
+  bags_collected: "",
+  area_cleared: "",
 }
 
 const pad = (n: number) => String(n).padStart(2, "0")
@@ -152,6 +156,8 @@ export function DriveForm() {
       end_time: toTimeInput(end),
       provisions: drive.provisions || [],
       about: drive.about || "",
+      bags_collected: drive.results?.bags_collected != null ? String(drive.results.bags_collected) : "",
+      area_cleared: drive.results?.area_cleared || "",
     })
     setPhotos(drive.photos.filter((p) => p.type === "spot").map((p) => p.url))
     setCoordinators(drive.coordinators || [])
@@ -247,7 +253,29 @@ export function DriveForm() {
 
     try {
       if (isEdit) {
-        await updateMutation.mutateAsync({ id: driveId, data: payload })
+        const hasResultsInput =
+          form.bags_collected.trim() !== "" ||
+          form.area_cleared.trim() !== "" ||
+          Boolean(drive?.results?.published_at)
+        const parsedBags = form.bags_collected.trim() === "" ? 0 : Number(form.bags_collected.trim())
+        if (hasResultsInput && (!Number.isFinite(parsedBags) || parsedBags < 0 || !Number.isInteger(parsedBags))) {
+          showError("Bags of waste must be a whole number (0 or more)")
+          return
+        }
+        await updateMutation.mutateAsync({
+          id: driveId,
+          data: {
+            ...payload,
+            ...(hasResultsInput
+              ? {
+                  results: {
+                    bags_collected: parsedBags,
+                    area_cleared: form.area_cleared.trim(),
+                  },
+                }
+              : {}),
+          },
+        })
         success("Drive updated")
         setTimeout(() => navigate(`/green-kerala/drives/${driveId}`), 600)
       } else {
@@ -453,6 +481,31 @@ export function DriveForm() {
                   onChange={(e) => update("about", e.target.value)}
                 />
               </Field>
+
+              {isEdit && (
+                <>
+                  <Field label="Bags of waste" hint="· drive results">
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      className={fieldClass}
+                      placeholder="e.g. 86"
+                      value={form.bags_collected}
+                      onChange={(e) => update("bags_collected", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Area cleared" hint="· drive results">
+                    <input
+                      type="text"
+                      className={fieldClass}
+                      placeholder="e.g. 600 m"
+                      value={form.area_cleared}
+                      onChange={(e) => update("area_cleared", e.target.value)}
+                    />
+                  </Field>
+                </>
+              )}
 
               <Field label="Coordinators on the day" className="md:col-span-2">
                 <div className="relative">

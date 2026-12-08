@@ -96,7 +96,15 @@ export const useUpdateDrive = () => {
       data,
     }: {
       id: string
-      data: Partial<DriveFormData> & { status?: "scheduled" | "completed" | "cancelled" }
+      data: Partial<DriveFormData> & {
+        status?: "scheduled" | "completed" | "cancelled"
+        results?: {
+          bags_collected?: number
+          area_cleared?: string
+          people_checked_in?: number
+          volunteer_note?: string
+        }
+      }
     }) => greenKeralaService.updateDrive(id, data),
     onSuccess: invalidate,
   })

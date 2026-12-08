@@ -14,6 +14,7 @@ import {
   TablePagination,
   TableToolbar,
   UnderlineTabs,
+  fieldClass,
   getErrorMessage,
   tdClass,
   thClass,
@@ -262,7 +263,10 @@ export function DriveView() {
   const navigate = useNavigate()
   const { toasts, removeToast, success, error: showError } = useToast()
   const [tab, setTab] = useState<DriveTab>("participants")
-  const [isCompleteOpen, setIsCompleteOpen] = useState(false)
+  const [resultsModalMode, setResultsModalMode] = useState<"complete" | "edit" | null>(null)
+  const [bagsInput, setBagsInput] = useState("")
+  const [areaInput, setAreaInput] = useState("")
+  const [noteInput, setNoteInput] = useState("")
 
   const { data, isLoading } = useGreenDrive(driveId)
   const updateMutation = useUpdateDrive()
@@ -270,11 +274,34 @@ export function DriveView() {
 
   const coverPhoto = drive?.photos?.find((p) => p.type === "after" || p.type === "gallery")?.url || drive?.photos?.[0]?.url
 
-  const markCompleted = async () => {
+  const openResultsModal = (mode: "complete" | "edit") => {
+    setBagsInput(drive?.results?.bags_collected != null ? String(drive.results.bags_collected) : "")
+    setAreaInput(drive?.results?.area_cleared || "")
+    setNoteInput(drive?.results?.volunteer_note || "")
+    setResultsModalMode(mode)
+  }
+
+  const submitResultsModal = async () => {
+    if (!resultsModalMode) return
+    const parsedBags = bagsInput.trim() === "" ? 0 : Number(bagsInput.trim())
+    if (!Number.isFinite(parsedBags) || parsedBags < 0 || !Number.isInteger(parsedBags)) {
+      showError("Invalid value", "Bags of waste must be a whole number (0 or more).")
+      return
+    }
     try {
-      await updateMutation.mutateAsync({ id: driveId, data: { status: "completed" } })
-      success("Drive marked as completed")
-      setIsCompleteOpen(false)
+      await updateMutation.mutateAsync({
+        id: driveId,
+        data: {
+          ...(resultsModalMode === "complete" ? { status: "completed" as const } : {}),
+          results: {
+            bags_collected: parsedBags,
+            area_cleared: areaInput.trim(),
+            volunteer_note: noteInput.trim(),
+          },
+        },
+      })
+      success(resultsModalMode === "complete" ? "Drive marked as completed" : "Drive results updated")
+      setResultsModalMode(null)
     } catch (err) {
       showError("Action failed", getErrorMessage(err, "Unable to update drive."))
     }
@@ -296,7 +323,7 @@ export function DriveView() {
             <div className="flex items-center gap-2">
               {drive.display_status === "needs_results" && (
                 <Button
-                  onClick={() => setIsCompleteOpen(true)}
+                  onClick={() => openResultsModal("complete")}
                   className="flex items-center gap-1.5 rounded-full bg-[#2AA65A] px-4 text-xs text-white hover:bg-[#23904D]"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -388,8 +415,20 @@ export function DriveView() {
             </div>
 
             <div className="mb-5">
-              <p className="mb-2 text-xs text-[#9C9C9C]">Results</p>
-              <div className="flex gap-3">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs text-[#9C9C9C]">Results</p>
+                {drive.status !== "cancelled" && (
+                  <button
+                    type="button"
+                    onClick={() => openResultsModal("edit")}
+                    className="flex items-center gap-1 text-xs font-medium text-[#161616] hover:underline"
+                  >
+                    <PenLine className="h-3 w-3" />
+                    Update results
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-3">
                 <div className="w-40 rounded-xl border border-[#ECECEC] px-4 py-3">
                   <p className="text-xl font-semibold text-[#161616]">{drive.registered_count}</p>
                   <p className="text-[11px] text-[#9C9C9C]">registered</p>
@@ -398,18 +437,18 @@ export function DriveView() {
                   <p className="text-xl font-semibold text-[#161616]">{drive.checked_in_count}</p>
                   <p className="text-[11px] text-[#9C9C9C]">checked in</p>
                 </div>
-                {drive.results?.published_at && (
+                {(drive.results?.published_at ||
+                  (drive.results?.bags_collected ?? 0) > 0 ||
+                  Boolean(drive.results?.area_cleared)) && (
                   <>
                     <div className="w-40 rounded-xl border border-[#ECECEC] px-4 py-3">
-                      <p className="text-xl font-semibold text-[#161616]">{drive.results.bags_collected ?? 0}</p>
+                      <p className="text-xl font-semibold text-[#161616]">{drive.results?.bags_collected ?? 0}</p>
                       <p className="text-[11px] text-[#9C9C9C]">bags of waste</p>
                     </div>
-                    {drive.results.area_cleared && (
-                      <div className="w-40 rounded-xl border border-[#ECECEC] px-4 py-3">
-                        <p className="text-xl font-semibold text-[#161616]">{drive.results.area_cleared}</p>
-                        <p className="text-[11px] text-[#9C9C9C]">area cleared</p>
-                      </div>
-                    )}
+                    <div className="w-40 rounded-xl border border-[#ECECEC] px-4 py-3">
+                      <p className="text-xl font-semibold text-[#161616]">{drive.results?.area_cleared || "—"}</p>
+                      <p className="text-[11px] text-[#9C9C9C]">area cleared</p>
+                    </div>
                   </>
                 )}
               </div>
@@ -456,15 +495,76 @@ export function DriveView() {
         )}
       </div>
 
-      <ConfirmationModal
-        isOpen={isCompleteOpen}
-        onClose={() => setIsCompleteOpen(false)}
-        onConfirm={markCompleted}
-        title="Mark drive as completed"
-        message={`Close "${drive?.name}" with ${drive?.checked_in_count ?? 0} volunteers checked in?`}
-        confirmText={updateMutation.isPending ? "Saving..." : "Mark completed"}
-        disabled={updateMutation.isPending}
-      />
+      {resultsModalMode && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="text-lg font-semibold text-gray-900">
+              {resultsModalMode === "complete" ? "Mark drive as completed" : "Update drive results"}
+            </h2>
+            <p className="mt-1 text-xs text-[#6B7076]">
+              {resultsModalMode === "complete"
+                ? `Close "${drive?.name}" with ${drive?.checked_in_count ?? 0} volunteers checked in.`
+                : `Update impact metrics for "${drive?.name}".`}
+            </p>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#161616]">Bags of waste</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  className={fieldClass}
+                  placeholder="e.g. 86"
+                  value={bagsInput}
+                  onChange={(e) => setBagsInput(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#161616]">Area cleared</label>
+                <input
+                  type="text"
+                  className={fieldClass}
+                  placeholder="e.g. 600 m"
+                  value={areaInput}
+                  onChange={(e) => setAreaInput(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#161616]">
+                  Note for volunteers <span className="font-normal text-[#8FA3C7]">· optional</span>
+                </label>
+                <textarea
+                  rows={3}
+                  className={fieldClass}
+                  placeholder="Share a short thank-you note..."
+                  value={noteInput}
+                  onChange={(e) => setNoteInput(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="mt-6 flex gap-3">
+              <Button
+                variant="outline"
+                onClick={() => setResultsModalMode(null)}
+                disabled={updateMutation.isPending}
+                className="flex-1 rounded-full border-gray-300 bg-gray-100 text-xs text-gray-700 hover:bg-gray-200"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={submitResultsModal}
+                disabled={updateMutation.isPending}
+                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-black text-xs text-white hover:bg-gray-800"
+              >
+                {updateMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {resultsModalMode === "complete" ? "Mark completed" : "Save results"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
