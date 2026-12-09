@@ -10,15 +10,21 @@ export type CommunityJoinRule = 'anyone' | 'approval' | 'invite'
 export type CommunityMemberRole = 'admin' | 'co_admin' | 'member'
 export type CommunityPostStatus = 'published' | 'rejected' | 'archived' | 'removed'
 
+//* same list and order as the mobile app's category chips
 export const COMMUNITY_CATEGORIES = [
   "Residents' association",
   'NGO',
-  'Club',
   'Organisation',
+  'Club',
+  'Association',
   'College',
-  'Company group',
+  'Company',
   'Other',
 ] as const
+
+//* communities saved before "Company group" was renamed
+export const toCurrentCategory = (category?: string) =>
+  category === 'Company group' ? 'Company' : category || ''
 
 export const COMMUNITY_JOIN_RULES: { value: CommunityJoinRule; label: string }[] = [
   { value: 'anyone', label: 'Anyone can ask to join' },
@@ -94,9 +100,12 @@ export interface Community {
   local_body?: string
   country?: string
   region?: string
+  state?: string
   rules?: string
   registration_number?: string
   registration_certificate?: { name?: string; url?: string; size?: number }
+  //* name / category change from the app, waiting for review
+  pending_changes?: { name?: string; category?: string; requested_at?: string }
   invited_members?: InvitedMember[]
   change_request?: { fields?: string[]; note?: string; requested_at?: string }
   suspension?: { reason?: string; message?: string; at?: string }

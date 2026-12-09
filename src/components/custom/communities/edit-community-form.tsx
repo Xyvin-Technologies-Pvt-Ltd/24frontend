@@ -12,6 +12,7 @@ import { useCommunity, useUpdateCommunity } from "@/hooks/useCommunities"
 import { communityService } from "@/services/communityService"
 import {
   COMMUNITY_CATEGORIES,
+  toCurrentCategory,
   COUNTRIES,
   type CommunityFormData,
   type CommunityJoinRule,
@@ -65,7 +66,7 @@ export function EditCommunityForm() {
     if (!community) return
     setForm({
       name: community.name || "",
-      category: community.category || COMMUNITY_CATEGORIES[0],
+      category: toCurrentCategory(community.category) || COMMUNITY_CATEGORIES[0],
       who_can_join: community.who_can_join === "anyone" ? "anyone" : "approval",
       country: community.country || "India",
       district: community.district?._id || "",
