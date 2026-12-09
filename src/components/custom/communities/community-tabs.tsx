@@ -6,9 +6,11 @@ import {
   Download,
   Eye,
   FileText,
+  Heart,
   Loader2,
   Mail,
   MapPin,
+  MessageSquare,
   MoreVertical,
   Phone,
   ShieldCheck,
@@ -404,7 +406,18 @@ export function CommunityPostsTab({ communityId, success, showError }: { communi
                   <td className={tdClass}>
                     {post.tag ? <span className="rounded-full bg-[#E6F8ED] px-2 py-0.5 text-[11px] text-[#2AA65A]">{post.tag}</span> : "—"}
                   </td>
-                  <td className={tdClass}>{post.like_count} · {post.comment_count}</td>
+                  <td className={tdClass}>
+                    <div className="flex items-center gap-3 text-xs text-[#4A4A4A]">
+                      <span className="flex items-center gap-1">
+                        <Heart className="h-3.5 w-3.5 text-red-500" />
+                        {post.like_count ?? 0}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <MessageSquare className="h-3.5 w-3.5 text-blue-500" />
+                        {post.comment_count ?? 0}
+                      </span>
+                    </div>
+                  </td>
                   <td className={tdClass}><PostStatusPill status={post.status} /></td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex items-center justify-end gap-1">

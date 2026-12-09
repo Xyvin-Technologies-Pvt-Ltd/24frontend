@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button"
-import { X } from "lucide-react"
+import { Heart, MessageSquare, X } from "lucide-react"
 import type { Post } from "@/types/post"
 
 interface ViewPostModalProps {
@@ -66,6 +66,17 @@ export function ViewPostModal({ isOpen, onClose, post }: ViewPostModalProps) {
 
           <div className="text-gray-900 text-base leading-relaxed">
             {post.content}
+          </div>
+
+          <div className="mt-4 flex items-center gap-5 text-sm text-gray-600">
+            <span className="flex items-center gap-1.5">
+              <Heart className="h-4 w-4 text-red-500" />
+              <span className="font-medium text-gray-800">{post.like_count ?? 0}</span> Likes
+            </span>
+            <span className="flex items-center gap-1.5">
+              <MessageSquare className="h-4 w-4 text-blue-500" />
+              <span className="font-medium text-gray-800">{post.comment_count ?? 0}</span> Comments
+            </span>
           </div>
 
           <div className="mt-4 grid gap-2 text-sm text-gray-600">

@@ -108,3 +108,22 @@ export interface FeedLeaderboardResponse {
   data: FeedLeaderboardData;
 }
 
+export interface FeedReport {
+  _id: string;
+  content: string;
+  reason: string;
+  report_type: "Feeds" | "User" | "Message";
+  report_by: string;
+  reported_by?: { _id: string; name: string; image?: string } | null;
+  target_id?: string | null;
+  feed?: Post | null;
+  createdAt: string;
+}
+
+export interface FeedReportsResponse {
+  status: number;
+  message: string;
+  data: FeedReport[];
+  total_count: number;
+}
+

@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import { FileText, Globe2, Mail, MapPin, Phone, Tag, Users } from "lucide-react"
+import { ExternalLink, FileText, Globe2, Mail, MapPin, Phone, Tag, Trash2, Users } from "lucide-react"
 import { TopBar } from "@/components/custom/top-bar"
 import { Button } from "@/components/ui/button"
 import { ConfirmationModal } from "@/components/custom/confirmation-modal"
@@ -19,8 +19,15 @@ import {
 import { CommunityStatusPill, CommunityTypeBadge } from "./community-status"
 import { AskForChangesModal, RejectCommunityModal } from "./moderation-modals"
 import { useToast } from "@/hooks/useToast"
-import { useCommunity, useUpdateCommunityStatus } from "@/hooks/useCommunities"
+import { useCommunity, useDeleteCommunity, useUpdateCommunityStatus } from "@/hooks/useCommunities"
 import { CHANGE_FIELDS, type CommunityStatusPayload } from "@/types/community"
+
+const formatBytes = (bytes?: number) =>
+  bytes && bytes > 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    : bytes
+      ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+      : ""
 
 export function CommunityRequestView() {
   const { communityId = "" } = useParams<{ communityId: string }>()
@@ -31,9 +38,11 @@ export function CommunityRequestView() {
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   const [isChangesOpen, setIsChangesOpen] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const [isRemoveOpen, setIsRemoveOpen] = useState(false)
 
   const { data, isLoading } = useCommunity(communityId)
   const statusMutation = useUpdateCommunityStatus()
+  const deleteMutation = useDeleteCommunity()
   const community = data?.data
   const registeredBy = community?.registered_by
   const canReview = community && ["pending", "changes_requested"].includes(community.status)
@@ -53,10 +62,6 @@ export function CommunityRequestView() {
   const certificate = community?.registration_certificate?.url
     ? community.registration_certificate
     : null
-  const documents = [
-    ...(certificate ? [{ name: certificate.name || "Registration certificate", url: certificate.url as string }] : []),
-    ...(community?.documents || []),
-  ]
 
   return (
     <div className="flex h-screen flex-col">
@@ -113,6 +118,15 @@ export function CommunityRequestView() {
                     Approve
                   </Button>
                 </div>
+              )}
+              {community.status === "rejected" && (
+                <Button
+                  onClick={() => setIsRemoveOpen(true)}
+                  className="flex items-center gap-1.5 rounded-full bg-white px-5 text-xs text-red-600 hover:bg-red-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Remove
+                </Button>
               )}
             </div>
 
@@ -194,16 +208,46 @@ export function CommunityRequestView() {
                 )}
               </div>
 
-              <div className="mb-6">
-                <p className="mb-2 text-xs font-medium text-[#161616]">
-                  Documents
-                  {community.registration_number && (
-                    <span className="ml-2 font-normal text-[#9C9C9C]">Registration no. {community.registration_number}</span>
+              <div className="mb-6 grid grid-cols-1 gap-6 md:grid-cols-2">
+                <div>
+                  <p className="mb-2 text-xs font-medium text-[#161616]">Registration Certificate</p>
+                  {certificate?.url ? (
+                    <a
+                      href={certificate.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-3 rounded-xl border border-[#F1F1F1] px-3 py-2.5 transition-colors hover:bg-gray-50"
+                    >
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-500">
+                        <FileText className="h-4 w-4 text-white" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-[#161616]">
+                          {certificate.name || "Registration certificate"}
+                        </p>
+                        {certificate.size ? (
+                          <p className="text-[11px] text-[#9C9C9C]">{formatBytes(certificate.size)}</p>
+                        ) : null}
+                      </div>
+                      <span className="flex shrink-0 items-center gap-1 text-xs text-[#3B82C4]">
+                        View <ExternalLink className="h-3 w-3" />
+                      </span>
+                    </a>
+                  ) : (
+                    <p className="text-xs text-[#9C9C9C]">No certificate uploaded.</p>
                   )}
-                </p>
-                {documents.length ? (
+                </div>
+                <div>
+                  <p className="mb-2 text-xs font-medium text-[#161616]">Registration Number</p>
+                  <p className="text-xs text-[#303030]">{community.registration_number || "—"}</p>
+                </div>
+              </div>
+
+              {community.documents?.length ? (
+                <div className="mb-6">
+                  <p className="mb-2 text-xs font-medium text-[#161616]">Additional Documents</p>
                   <div className="flex flex-wrap gap-2">
-                    {documents.map((doc, index) => (
+                    {community.documents.map((doc, index) => (
                       <a
                         key={`${doc.url}-${index}`}
                         href={doc.url}
@@ -216,10 +260,8 @@ export function CommunityRequestView() {
                       </a>
                     ))}
                   </div>
-                ) : (
-                  <p className="text-xs text-[#9C9C9C]">No documents uploaded.</p>
-                )}
-              </div>
+                </div>
+              ) : null}
 
               <div>
                 <p className="mb-2 text-xs font-medium text-[#161616]">Members invited</p>
@@ -313,6 +355,25 @@ export function CommunityRequestView() {
           </div>
         </div>
       )}
+
+      <ConfirmationModal
+        isOpen={isRemoveOpen}
+        onClose={() => setIsRemoveOpen(false)}
+        onConfirm={async () => {
+          try {
+            await deleteMutation.mutateAsync(communityId)
+            success("Community removed", community?.name)
+            setIsRemoveOpen(false)
+            navigate("/communities?tab=requests")
+          } catch (err) {
+            showError("Action failed", getErrorMessage(err, "Unable to remove community."))
+          }
+        }}
+        title="Remove community"
+        message={`Remove "${community?.name}" permanently?`}
+        confirmText={deleteMutation.isPending ? "Removing..." : "Remove"}
+        disabled={deleteMutation.isPending}
+      />
 
       <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>

@@ -319,7 +319,7 @@ function CommunitiesList() {
                               >
                                 <Eye className="h-4 w-4" />
                               </button>
-                              {(tab === "all" || ["pending", "changes_requested"].includes(community.status)) && (
+                              {(tab === "all" || ["pending", "changes_requested", "rejected"].includes(community.status)) && (
                                 <DropdownMenu
                                   trigger={
                                     <span className="flex rounded-full p-1.5 text-[#737373] hover:bg-gray-100">
@@ -383,33 +383,48 @@ function CommunitiesList() {
                                       <DropdownMenuItem className="text-xs" onClick={() => openView(community)}>
                                         <Eye className="h-3.5 w-3.5" /> View request
                                       </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        className="text-xs"
-                                        onClick={() => {
-                                          pick(community)
-                                          setConfirmKind("approve")
-                                        }}
-                                      >
-                                        <CheckCircle2 className="h-3.5 w-3.5" /> Approve
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        className="text-xs"
-                                        onClick={() => {
-                                          pick(community)
-                                          setIsChangesOpen(true)
-                                        }}
-                                      >
-                                        <MessageSquareWarning className="h-3.5 w-3.5" /> Ask for changes
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        className="text-xs text-red-600"
-                                        onClick={() => {
-                                          pick(community)
-                                          setIsRejectOpen(true)
-                                        }}
-                                      >
-                                        <XCircle className="h-3.5 w-3.5" /> Reject
-                                      </DropdownMenuItem>
+                                      {["pending", "changes_requested"].includes(community.status) && (
+                                        <>
+                                          <DropdownMenuItem
+                                            className="text-xs"
+                                            onClick={() => {
+                                              pick(community)
+                                              setConfirmKind("approve")
+                                            }}
+                                          >
+                                            <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            className="text-xs"
+                                            onClick={() => {
+                                              pick(community)
+                                              setIsChangesOpen(true)
+                                            }}
+                                          >
+                                            <MessageSquareWarning className="h-3.5 w-3.5" /> Ask for changes
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            className="text-xs text-red-600"
+                                            onClick={() => {
+                                              pick(community)
+                                              setIsRejectOpen(true)
+                                            }}
+                                          >
+                                            <XCircle className="h-3.5 w-3.5" /> Reject
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
+                                      {community.status === "rejected" && (
+                                        <DropdownMenuItem
+                                          className="text-xs text-red-600"
+                                          onClick={() => {
+                                            pick(community)
+                                            setConfirmKind("remove")
+                                          }}
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" /> Remove community
+                                        </DropdownMenuItem>
+                                      )}
                                     </>
                                   )}
                                 </DropdownMenu>

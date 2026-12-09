@@ -6,6 +6,7 @@ import type {
   PostAnalyticsResponse,
   PostAnalyticsWithoutPendingResponse,
   FeedLeaderboardResponse,
+  FeedReportsResponse,
   CreatePostData,
   CreatePostResponse,
 } from '@/types/post';
@@ -53,6 +54,18 @@ export const postService = {
 
   getFeedLeaderboard: async (): Promise<FeedLeaderboardResponse> => {
     const response = await api.get('/feeds/leaderboard');
+    return response.data;
+  },
+
+  getFeedReports: async (params: { page_no?: number; limit?: number; search?: string } = {}): Promise<FeedReportsResponse> => {
+    const response = await api.get('/report', {
+      params: { ...params, report_type: 'Feeds' },
+    });
+    return response.data;
+  },
+
+  dismissFeedReport: async (id: string): Promise<{ status: number; message: string }> => {
+    const response = await api.delete(`/report/${id}`);
     return response.data;
   },
 };

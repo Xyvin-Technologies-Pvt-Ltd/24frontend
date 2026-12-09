@@ -15,6 +15,8 @@ import {
   User,
   Loader2,
   Plus,
+  Flag,
+  CheckCircle2,
 } from "lucide-react"
 import { ConfirmationModal } from "@/components/custom/confirmation-modal"
 import { CreateFeedModal } from "@/components/custom/feedManagement/create-feed-modal"
@@ -30,8 +32,10 @@ import {
   usePostAnalyticsWithoutPending,
   usePostsWithoutPending,
   useFeedLeaderboard,
+  useFeedReports,
+  useDismissFeedReport,
 } from "@/hooks/usePosts"
-import type { Post } from "@/types/post"
+import type { FeedReport, Post } from "@/types/post"
 
 // Mirrors dashboard-sidebar: super admins see everything, others need the modify permission.
 // The backend still enforces feed_management_modify on POST /feeds.
@@ -52,10 +56,14 @@ export function FeedManagementPage() {
   const [canModify] = useState(canModifyFeeds)
   const [showCreateModal, setShowCreateModal] = useState(false)
   const { toasts, removeToast, success, error: showError } = useToast()
-  const [activeTab, setActiveTab] = useState<"all" | "leaderboard">("all")
+  const [activeTab, setActiveTab] = useState<"all" | "leaderboard" | "reports">("all")
   const [searchTerm, setSearchTerm] = useState("")
   const [currentPage, setCurrentPage] = useState(1)
   const [rowsPerPage, setRowsPerPage] = useState(10)
+  const [reportsSearch, setReportsSearch] = useState("")
+  const [reportsPage, setReportsPage] = useState(1)
+  const [reportsRowsPerPage, setReportsRowsPerPage] = useState(10)
+  const [reportToDismiss, setReportToDismiss] = useState<FeedReport | null>(null)
   const [showFilters, setShowFilters] = useState(false)
   const [createdDateFrom, setCreatedDateFrom] = useState("")
   const [createdDateTo, setCreatedDateTo] = useState("")
@@ -65,6 +73,7 @@ export function FeedManagementPage() {
   const [showViewModal, setShowViewModal] = useState(false)
   const [postToDelete, setPostToDelete] = useState<Post | null>(null)
   const deferredSearch = useDeferredValue(searchTerm)
+  const deferredReportsSearch = useDeferredValue(reportsSearch)
 
   const { data, isLoading, isError } = usePostsWithoutPending({
     page_no: currentPage,
@@ -75,13 +84,24 @@ export function FeedManagementPage() {
   })
   const { data: analyticsData } = usePostAnalyticsWithoutPending()
   const { data: leaderboardData, isLoading: isLoadingLeaderboard, isError: isErrorLeaderboard } = useFeedLeaderboard()
+  const { data: reportsData, isLoading: isLoadingReports, isError: isErrorReports } = useFeedReports({
+    page_no: reportsPage,
+    limit: reportsRowsPerPage,
+    search: deferredReportsSearch || undefined,
+  })
   const deletePostMutation = useDeletePost()
+  const dismissReportMutation = useDismissFeedReport()
 
   const feeds = data?.data ?? []
   const totalCount = data?.total_count ?? 0
   const totalPages = Math.max(1, Math.ceil(totalCount / rowsPerPage))
   const startIndex = (currentPage - 1) * rowsPerPage
   const totalPosts = analyticsData?.data?.total_posts
+
+  const feedReports = reportsData?.data ?? []
+  const reportsTotalCount = reportsData?.total_count ?? 0
+  const reportsTotalPages = Math.max(1, Math.ceil(reportsTotalCount / reportsRowsPerPage))
+  const reportsStartIndex = (reportsPage - 1) * reportsRowsPerPage
 
   const handleViewPost = (post: Post) => {
     setSelectedPost(post)
@@ -101,8 +121,22 @@ export function FeedManagementPage() {
     try {
       await deletePostMutation.mutateAsync(postToDelete._id)
       setPostToDelete(null)
+      success("Deleted", "Feed post deleted successfully")
     } catch (error) {
       console.error("Failed to delete post:", error)
+      showError("Delete failed", "Unable to delete feed post.")
+    }
+  }
+
+  const handleConfirmDismissReport = async () => {
+    if (!reportToDismiss) return
+    try {
+      await dismissReportMutation.mutateAsync(reportToDismiss._id)
+      setReportToDismiss(null)
+      success("Dismissed", "Report dismissed successfully")
+    } catch (error) {
+      console.error("Failed to dismiss report:", error)
+      showError("Action failed", "Unable to dismiss report.")
     }
   }
 
@@ -157,6 +191,19 @@ export function FeedManagementPage() {
               }`}
             >
               Leaderboard & Stats
+            </button>
+            <button
+              onClick={() => setActiveTab("reports")}
+              className={`flex items-center gap-2 text-sm font-medium pb-3 border-b-2 transition-colors ${
+                activeTab === "reports" ? "text-red-500 border-red-500" : "text-gray-600 border-transparent hover:text-gray-900"
+              }`}
+            >
+              Reports
+              {reportsTotalCount > 0 && (
+                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-600">
+                  {reportsTotalCount}
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -218,6 +265,9 @@ export function FeedManagementPage() {
                         Media
                       </th>
                       <th className="px-3 py-2 text-left text-sm font-normal text-[#9C9C9C]">
+                        Likes &amp; Comments
+                      </th>
+                      <th className="px-3 py-2 text-left text-sm font-normal text-[#9C9C9C]">
                         Actions
                       </th>
                     </tr>
@@ -226,7 +276,7 @@ export function FeedManagementPage() {
                     {isLoading ? (
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="rounded-2xl bg-[#FAFAFA] px-3 py-8 text-center text-sm text-[#9C9C9C]"
                         >
                           Loading feeds...
@@ -235,7 +285,7 @@ export function FeedManagementPage() {
                     ) : isError ? (
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="rounded-2xl bg-[#FAFAFA] px-3 py-8 text-center text-sm text-red-500"
                         >
                           Failed to load feeds.
@@ -244,7 +294,7 @@ export function FeedManagementPage() {
                     ) : feeds.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="rounded-2xl bg-[#FAFAFA] px-3 py-8 text-center text-sm text-[#9C9C9C]"
                         >
                           No feeds found.
@@ -274,6 +324,18 @@ export function FeedManagementPage() {
                               ) : (
                                 <span className="text-[10px] text-[#9C9C9C]">NA</span>
                               )}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2">
+                            <div className="flex items-center gap-3 text-xs text-[#4A4A4A]">
+                              <span className="flex items-center gap-1">
+                                <Heart className="h-3.5 w-3.5 text-red-500" />
+                                {post.like_count ?? 0}
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <MessageSquare className="h-3.5 w-3.5 text-blue-500" />
+                                {post.comment_count ?? 0}
+                              </span>
                             </div>
                           </td>
                           <td className="rounded-r-2xl px-3 py-2">
@@ -621,6 +683,193 @@ export function FeedManagementPage() {
             )}
           </div>
         )}
+
+        {activeTab === "reports" && (
+          <div className="pl-5 md:pl-0">
+            <div className="rounded-[22px] border border-[#ECECEC] bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F1F1F1] px-6 py-4">
+                <div className="flex items-center gap-2">
+                  <Flag className="h-4 w-4 text-red-500" />
+                  <h2 className="text-sm font-medium text-[#161616]">Reported Feeds</h2>
+                </div>
+                <div className="relative w-full sm:w-72">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#9C9C9C]" />
+                  <Input
+                    value={reportsSearch}
+                    onChange={(e) => {
+                      setReportsSearch(e.target.value)
+                      setReportsPage(1)
+                    }}
+                    placeholder="Search content, reason, or reporter"
+                    className="h-9 rounded-full border-[#EAEAEA] bg-[#FAFAFA] pl-9 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto px-2 pt-2">
+                <table className="w-full min-w-[820px]">
+                  <thead>
+                    <tr className="border-b border-[#F1F1F1] text-left text-xs font-medium text-[#9C9C9C]">
+                      <th className="px-4 py-3">Reported Post</th>
+                      <th className="px-4 py-3">Author</th>
+                      <th className="px-4 py-3">Reason</th>
+                      <th className="px-4 py-3">Reported By</th>
+                      <th className="px-4 py-3">Reported On</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {isLoadingReports ? (
+                      <tr>
+                        <td colSpan={6} className="py-12 text-center text-sm text-[#9C9C9C]">
+                          Loading feed reports...
+                        </td>
+                      </tr>
+                    ) : isErrorReports ? (
+                      <tr>
+                        <td colSpan={6} className="py-12 text-center text-sm text-red-500">
+                          Failed to load feed reports.
+                        </td>
+                      </tr>
+                    ) : feedReports.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-12 text-center text-sm text-[#9C9C9C]">
+                          No reported feeds found.
+                        </td>
+                      </tr>
+                    ) : (
+                      feedReports.map((report) => (
+                        <tr key={report._id} className="border-b border-[#F5F5F5] text-xs text-[#303030] last:border-0">
+                          <td className="max-w-[260px] px-4 py-3.5">
+                            <span className="block truncate font-medium text-[#161616]" title={report.content}>
+                              {report.content || "Not Available"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5">{report.feed?.author?.name || "—"}</td>
+                          <td className="max-w-[220px] px-4 py-3.5">
+                            <span className="block truncate" title={report.reason}>
+                              {report.reason}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5">{report.report_by || "—"}</td>
+                          <td className="px-4 py-3.5 whitespace-nowrap text-[#6E6E6E]">
+                            {report.createdAt
+                              ? new Date(report.createdAt).toLocaleDateString("en-IN", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                })
+                              : "—"}
+                          </td>
+                          <td className="px-4 py-3.5 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              {report.feed && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 rounded-full p-0 hover:bg-gray-100"
+                                  title="View post"
+                                  onClick={() => handleViewPost(report.feed!)}
+                                >
+                                  <Eye className="h-4 w-4 text-[#737373]" />
+                                </Button>
+                              )}
+                              <DropdownMenu
+                                trigger={
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 rounded-full p-0 hover:bg-gray-100"
+                                  >
+                                    <MoreHorizontal className="h-4 w-4 text-[#161616]" />
+                                  </Button>
+                                }
+                              >
+                                {report.feed && (
+                                  <DropdownMenuItem
+                                    className="flex items-center gap-2 px-3 py-2 text-xs"
+                                    onClick={() => handleViewPost(report.feed!)}
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                    View post
+                                  </DropdownMenuItem>
+                                )}
+                                <DropdownMenuItem
+                                  className="flex items-center gap-2 px-3 py-2 text-xs"
+                                  onClick={() => setReportToDismiss(report)}
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  Dismiss report
+                                </DropdownMenuItem>
+                                {canModify && report.feed && (
+                                  <DropdownMenuItem
+                                    className="flex items-center gap-2 px-3 py-2 text-xs text-red-600"
+                                    onClick={() => setPostToDelete(report.feed!)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    Delete feed
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenu>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#F1F1F1] px-6 py-3.5">
+                <div className="flex items-center gap-2 text-xs text-[#6E6E6E]">
+                  <span>Rows per page</span>
+                  <select
+                    value={reportsRowsPerPage}
+                    onChange={(e) => {
+                      setReportsRowsPerPage(Number(e.target.value))
+                      setReportsPage(1)
+                    }}
+                    className="rounded-md border border-[#E5E5E5] bg-white px-2 py-1 text-xs text-[#161616]"
+                  >
+                    {[10, 20, 50].map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <span className="text-xs text-[#6E6E6E]">
+                    {reportsTotalCount === 0
+                      ? "0-0 of 0"
+                      : `${reportsStartIndex + 1}-${Math.min(reportsStartIndex + reportsRowsPerPage, reportsTotalCount)} of ${reportsTotalCount}`}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setReportsPage((prev) => Math.max(1, prev - 1))}
+                      disabled={reportsPage === 1}
+                      className="h-8 w-8 p-0"
+                    >
+                      <ChevronLeft className="h-4 w-4 text-[#9C9C9C]" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setReportsPage((prev) => Math.min(reportsTotalPages, prev + 1))}
+                      disabled={reportsPage >= reportsTotalPages}
+                      className="h-8 w-8 p-0"
+                    >
+                      <ChevronRight className="h-4 w-4 text-[#9C9C9C]" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {showFilters && (
@@ -704,6 +953,17 @@ export function FeedManagementPage() {
         confirmText={deletePostMutation.isPending ? "Deleting..." : "Delete"}
         cancelText="Cancel"
         disabled={deletePostMutation.isPending}
+      />
+
+      <ConfirmationModal
+        isOpen={!!reportToDismiss}
+        onClose={() => setReportToDismiss(null)}
+        onConfirm={handleConfirmDismissReport}
+        title="Dismiss Report"
+        message="Are you sure you want to dismiss this report and keep the feed post?"
+        confirmText={dismissReportMutation.isPending ? "Dismissing..." : "Dismiss"}
+        cancelText="Cancel"
+        disabled={dismissReportMutation.isPending}
       />
 
       {canModify && (
