@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { postService } from '@/services/postService';
-import type { PostsQueryParams } from '@/types/post';
+import type { CreatePostData, PostsQueryParams } from '@/types/post';
 
 // Query keys
 export const postKeys = {
@@ -10,6 +10,7 @@ export const postKeys = {
   analytics: () => [...postKeys.all, 'analytics'] as const,
   analyticsWithoutPending: () => [...postKeys.all, 'analytics-without-pending'] as const,
   leaderboard: () => [...postKeys.all, 'leaderboard'] as const,
+  reports: (params: { page_no?: number; limit?: number; search?: string }) => [...postKeys.all, 'reports', params] as const,
 };
 
 
@@ -34,6 +35,19 @@ export const usePostsWithoutPending = (params: PostsQueryParams = {}) => {
   });
 };
 
+export const useCreatePost = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: CreatePostData) => postService.createPost(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: postKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: postKeys.analytics() });
+      queryClient.invalidateQueries({ queryKey: postKeys.analyticsWithoutPending() });
+      queryClient.invalidateQueries({ queryKey: postKeys.leaderboard() });
+    },
+  });
+};
+
 export const useApprovePost = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -42,6 +56,7 @@ export const useApprovePost = () => {
       queryClient.invalidateQueries({ queryKey: postKeys.lists() });
       queryClient.invalidateQueries({ queryKey: postKeys.analytics() });
       queryClient.invalidateQueries({ queryKey: postKeys.leaderboard() });
+      queryClient.invalidateQueries({ queryKey: [...postKeys.all, 'reports'] });
     },
   });
 };
@@ -55,6 +70,7 @@ export const useRejectPost = () => {
       queryClient.invalidateQueries({ queryKey: postKeys.lists() });
       queryClient.invalidateQueries({ queryKey: postKeys.analytics() });
       queryClient.invalidateQueries({ queryKey: postKeys.leaderboard() });
+      queryClient.invalidateQueries({ queryKey: [...postKeys.all, 'reports'] });
     },
   });
 };
@@ -67,6 +83,7 @@ export const useDeletePost = () => {
       queryClient.invalidateQueries({ queryKey: postKeys.lists() });
       queryClient.invalidateQueries({ queryKey: postKeys.analytics() });
       queryClient.invalidateQueries({ queryKey: postKeys.leaderboard() });
+      queryClient.invalidateQueries({ queryKey: [...postKeys.all, 'reports'] });
     },
   });
 };
@@ -92,6 +109,24 @@ export const useFeedLeaderboard = () => {
     queryKey: postKeys.leaderboard(),
     queryFn: () => postService.getFeedLeaderboard(),
     staleTime: 5 * 60 * 1000,
+  });
+};
+
+export const useFeedReports = (params: { page_no?: number; limit?: number; search?: string } = {}) => {
+  return useQuery({
+    queryKey: postKeys.reports(params),
+    queryFn: () => postService.getFeedReports(params),
+    staleTime: 60 * 1000,
+  });
+};
+
+export const useDismissFeedReport = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => postService.dismissFeedReport(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [...postKeys.all, 'reports'] });
+    },
   });
 };
 

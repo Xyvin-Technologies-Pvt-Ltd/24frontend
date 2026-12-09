@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Sidebar } from "@/components/ui/sidebar"
 import { NavigationItem } from "@/components/ui/navigation-item"
 import {
@@ -12,9 +12,12 @@ import {
   LogOut,
   Image,
   BriefcaseBusiness,
+  // Building2, // Associations module is hidden for now
+  UsersRound,
+  Leaf,
 } from "lucide-react"
 
-type Page = "dashboard" | "user-management" | "user-profile" | "job-providers" | "content-management" | "events" | "promotions" | "resources" | "campaigns" | "notifications" | "surveys" | "voting" | "financial-programmes" | "feed-management" | "feedback" | "levels" | "approvals" | "approval-posts" | "approval-campaigns" | "approval-jobs" | "settings" | "role-management" | "admin-management" | "app-settings"
+type Page = "dashboard" | "user-management" | "user-profile" | "job-providers" | "associations" | "communities" | "green-kerala" | "green-kerala-overview" | "green-kerala-drives" | "green-kerala-spot-reports" | "green-kerala-kit" | "content-management" | "events" | "promotions" | "resources" | "campaigns" | "notifications" | "surveys" | "voting" | "financial-programmes" | "feed-management" | "feedback" | "levels" | "approvals" | "approval-posts" | "approval-campaigns" | "approval-jobs" | "settings" | "role-management" | "admin-management" | "app-settings"
 
 interface DashboardSidebarProps {
   currentPage?: Page
@@ -54,6 +57,23 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
 
   const isContentManagementExpanded = expandedItems.includes("content-management")
 
+  const isGreenKeralaActive = [
+    "green-kerala",
+    "green-kerala-overview",
+    "green-kerala-drives",
+    "green-kerala-spot-reports",
+    "green-kerala-kit"
+  ].includes(currentPage)
+
+  const isGreenKeralaExpanded = expandedItems.includes("green-kerala")
+
+  //* open the Clean Green Keralam menu when you arrive on one of its pages, but let it be closed afterwards
+  useEffect(() => {
+    if (isGreenKeralaActive) {
+      setExpandedItems((prev) => (prev.includes("green-kerala") ? prev : [...prev, "green-kerala"]))
+    }
+  }, [isGreenKeralaActive])
+
   const isApprovalsActive = [
     "approvals",
     "approval-posts",
@@ -71,20 +91,33 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
   ].includes(currentPage)
 
   const isSettingsExpanded = expandedItems.includes("settings")
-  const userPermissions = (() => {
+  const { userPermissions, isSuperAdmin } = (() => {
     try {
       const storedUser = localStorage.getItem('authUser')
       if (storedUser) {
         const user = JSON.parse(storedUser)
-        return user.permissions || []
+        const role = (user.role || '').toLowerCase()
+        const isSuper = role === 'super admin' || user.is_super_admin === true
+
+        // Associations module is hidden for now — this used to give every admin its permissions
+        // if (Array.isArray(user.permissions) && !user.permissions.includes('associations_management_view')) {
+        //   user.permissions.push('associations_management_view', 'associations_management_modify')
+        //   try {
+        //     localStorage.setItem('authUser', JSON.stringify(user))
+        //   } catch (_) {}
+        // }
+
+        return { userPermissions: user.permissions || [], isSuperAdmin: isSuper }
       }
     } catch (e) {
       console.error(e)
     }
-    return []
+    return { userPermissions: [], isSuperAdmin: false }
   })()
 
   const hasPermission = (permissionId: string) => {
+    // if (permissionId === 'associations_management') return true // Associations module is hidden for now
+    if (isSuperAdmin) return true
     return userPermissions.some((p: string) => p === `${permissionId}_view` || p === `${permissionId}_modify`)
   }
 
@@ -101,6 +134,9 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
   const showContentManagement = showEvents || showPromotions || showResources || showCampaigns || showNotifications || showSurveys || showVoting
 
   const showFinancialProgrammes = hasPermission("financial_programmes_management")
+  // const showAssociations = hasPermission("associations_management") // Associations module is hidden for now
+  const showCommunities = hasPermission("communities_management")
+  const showGreenKerala = hasPermission("green_kerala_management")
   const showFeedManagement = hasPermission("feed_management")
   const showLevels = hasPermission("levels_management")
   const showPostApprovals = hasPermission("post_approvals")
@@ -239,6 +275,73 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
             variant={currentPage === "financial-programmes" ? "active" : "default"}
             onClick={() => handleNavigation("financial-programmes")}
           />
+        )}
+
+        {/* Associations module is hidden for now
+        {showAssociations && (
+          <NavigationItem
+            icon={<Building2 className="w-6 h-6 text-gray-800" />}
+            label="Associations"
+            variant={currentPage === "associations" ? "active" : "default"}
+            onClick={() => handleNavigation("associations")}
+          />
+        )}
+        */}
+
+        {showCommunities && (
+          <NavigationItem
+            icon={<UsersRound className="w-6 h-6 text-gray-800" />}
+            label="Communities"
+            variant={currentPage === "communities" ? "active" : "default"}
+            onClick={() => handleNavigation("communities")}
+          />
+        )}
+
+        {showGreenKerala && (
+          <NavigationItem
+            icon={<Leaf className="w-6 h-6 text-[#2AA65A]" />}
+            label="Clean Green Keralam"
+            variant={isGreenKeralaActive ? "active" : "default"}
+            expandable
+            expanded={isGreenKeralaExpanded}
+            onClick={() => {
+              if (isGreenKeralaActive) {
+                toggleExpanded("green-kerala")
+              } else {
+                handleNavigation("green-kerala-overview")
+              }
+            }}
+            onExpandToggle={() => toggleExpanded("green-kerala")}
+          />
+        )}
+
+        {showGreenKerala && isGreenKeralaExpanded && (
+          <div className="ml-8 flex flex-col gap-1 mt-2">
+            <NavigationItem
+              label="Overview"
+              variant={currentPage === "green-kerala-overview" ? "active" : "default"}
+              size="sm"
+              onClick={() => handleNavigation("green-kerala-overview")}
+            />
+            <NavigationItem
+              label="Drives"
+              variant={currentPage === "green-kerala-drives" ? "active" : "default"}
+              size="sm"
+              onClick={() => handleNavigation("green-kerala-drives")}
+            />
+            <NavigationItem
+              label="Spot Reports"
+              variant={currentPage === "green-kerala-spot-reports" ? "active" : "default"}
+              size="sm"
+              onClick={() => handleNavigation("green-kerala-spot-reports")}
+            />
+            <NavigationItem
+              label="Drive Kit"
+              variant={currentPage === "green-kerala-kit" ? "active" : "default"}
+              size="sm"
+              onClick={() => handleNavigation("green-kerala-kit")}
+            />
+          </div>
         )}
 
         {showFeedManagement && (
