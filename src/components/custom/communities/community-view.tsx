@@ -17,7 +17,7 @@ import { CommunityStatusPill, CommunityTypeBadge, GreenPartnerPill } from "./com
 import { SuspendCommunityModal } from "./moderation-modals"
 import { CommunityDrivesTab, CommunityMembersTab, CommunityOverviewTab, CommunityPostsTab } from "./community-tabs"
 import { useToast } from "@/hooks/useToast"
-import { useCommunity, useUpdateCommunity, useUpdateCommunityStatus } from "@/hooks/useCommunities"
+import { useCommunity, useReviewPendingChanges, useUpdateCommunity, useUpdateCommunityStatus } from "@/hooks/useCommunities"
 import { uploadService } from "@/services/uploadService"
 import { cn } from "@/lib/utils"
 
@@ -36,7 +36,18 @@ export function CommunityView() {
   const { data, isLoading } = useCommunity(communityId)
   const statusMutation = useUpdateCommunityStatus()
   const updateMutation = useUpdateCommunity()
+  const reviewMutation = useReviewPendingChanges()
   const community = data?.data
+  const pending = community?.pending_changes?.requested_at ? community.pending_changes : null
+
+  const reviewChange = async (action: "approve" | "reject") => {
+    try {
+      await reviewMutation.mutateAsync({ id: communityId, action })
+      success(action === "approve" ? "Change approved" : "Change rejected")
+    } catch (err) {
+      showError("Action failed", getErrorMessage(err, "Unable to review the change."))
+    }
+  }
   const isActive = community?.status === "active"
 
   const restore = async () => {
@@ -151,6 +162,39 @@ export function CommunityView() {
               <div className="mb-5 rounded-2xl border border-red-100 bg-red-50 px-5 py-3 text-xs text-red-700">
                 <span className="font-medium">Suspended · {community.suspension.reason}</span>
                 {community.suspension.message && <span className="ml-1">— {community.suspension.message}</span>}
+              </div>
+            )}
+
+            {pending && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-100 bg-amber-50 px-5 py-3 text-xs text-amber-800">
+                <div>
+                  <span className="font-medium">Change waiting for review · </span>
+                  {[
+                    pending.name && `name "${community.name}" → "${pending.name}"`,
+                    pending.category && `type ${community.category} → ${pending.category}`,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={reviewMutation.isPending}
+                    onClick={() => reviewChange("reject")}
+                    className="rounded-full border-amber-200 px-4 text-xs"
+                  >
+                    Reject
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={reviewMutation.isPending}
+                    onClick={() => reviewChange("approve")}
+                    className="rounded-full px-4 text-xs"
+                  >
+                    Approve
+                  </Button>
+                </div>
               </div>
             )}
 

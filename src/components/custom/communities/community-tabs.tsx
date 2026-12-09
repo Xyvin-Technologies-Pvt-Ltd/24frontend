@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import {
   Archive,
   CalendarCheck,
+  Globe2,
   Download,
   Eye,
   FileText,
@@ -24,6 +25,7 @@ import {
 import { DropdownMenu, DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { ConfirmationModal } from "@/components/custom/confirmation-modal"
 import {
+  DetailItem,
   EmptyRow,
   InfoLine,
   InitialsBadge,
@@ -91,33 +93,49 @@ export function CommunityOverviewTab({ community, success, showError }: { commun
     <div>
       <div className="mb-5 rounded-xl border border-[#F1F1F1] px-4 py-3">
         <p className="mb-1 text-[11px] text-[#9C9C9C]">About</p>
-        <p className="text-xs text-[#303030]">{community.about || "—"}</p>
+        <p className="whitespace-pre-line break-words text-xs text-[#303030]">{community.about || "—"}</p>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-3">
-        <InfoLine icon={<Tag className="h-3.5 w-3.5" />}>{community.category}</InfoLine>
-        <InfoLine icon={<MapPin className="h-3.5 w-3.5" />}>
-          {[community.local_body, community.district?.name || community.region, community.country !== "India" ? community.country : ""]
-            .filter(Boolean)
-            .join(", ") || "—"}
-        </InfoLine>
-        <InfoLine icon={<Users className="h-3.5 w-3.5" />}>
-          {community.member_count} members{joinRule ? ` · ${joinRule}` : ""}
-        </InfoLine>
-        <InfoLine icon={<Phone className="h-3.5 w-3.5" />}>{community.phone || "—"}</InfoLine>
-        <InfoLine icon={<Mail className="h-3.5 w-3.5" />}>{community.email || "—"}</InfoLine>
-        <InfoLine icon={<MapPin className="h-3.5 w-3.5" />}>{community.address || "—"}</InfoLine>
-        <InfoLine icon={<CalendarCheck className="h-3.5 w-3.5" />}>
-          {community.approved_at
-            ? `Approved ${new Date(community.approved_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
-            : "—"}
-        </InfoLine>
+      <div className="mb-6 grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3">
+        <DetailItem icon={<Tag className="h-3.5 w-3.5" />} label="Category" value={community.category} />
+        <DetailItem
+          icon={<MapPin className="h-3.5 w-3.5" />}
+          label="District / Region"
+          value={[community.local_body, community.district?.name || community.region].filter(Boolean).join(", ")}
+        />
+        <DetailItem icon={<Globe2 className="h-3.5 w-3.5" />} label="Country" value={community.country} />
+        <DetailItem
+          icon={<Users className="h-3.5 w-3.5" />}
+          label="Members"
+          value={`${community.member_count} members${joinRule ? ` · ${joinRule}` : ""}`}
+        />
+        <DetailItem
+          icon={<Eye className="h-3.5 w-3.5" />}
+          label="Who can see posts?"
+          value={
+            community.who_can_join === "anyone"
+              ? "Public · anyone on MMC can see posts and join"
+              : "Private · only members see posts, others send a request"
+          }
+        />
+        <DetailItem icon={<Phone className="h-3.5 w-3.5" />} label="Phone" value={community.phone} />
+        <DetailItem icon={<Mail className="h-3.5 w-3.5" />} label="Email" value={community.email} />
+        <DetailItem icon={<MapPin className="h-3.5 w-3.5" />} label="Address" value={community.address} />
+        <DetailItem
+          icon={<CalendarCheck className="h-3.5 w-3.5" />}
+          label="Approved"
+          value={
+            community.approved_at
+              ? new Date(community.approved_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+              : ""
+          }
+        />
       </div>
 
       {community.rules && (
         <div className="mb-6">
           <p className="mb-1 text-xs font-medium text-[#161616]">Community rules</p>
-          <p className="text-xs text-[#303030]">{community.rules}</p>
+          <p className="whitespace-pre-line break-words text-xs text-[#303030]">{community.rules}</p>
         </div>
       )}
 
@@ -404,7 +422,11 @@ export function CommunityPostsTab({ communityId, success, showError }: { communi
                     )}
                   </td>
                   <td className={tdClass}>
-                    {post.tag ? <span className="rounded-full bg-[#E6F8ED] px-2 py-0.5 text-[11px] text-[#2AA65A]">{post.tag}</span> : "—"}
+                    {post.tag || post.is_green_keralam ? (
+                      <span className="rounded-full bg-[#E6F8ED] px-2 py-0.5 text-[11px] text-[#2AA65A]">{post.tag || "Green Keralam"}</span>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td className={tdClass}>
                     <div className="flex items-center gap-3 text-xs text-[#4A4A4A]">
