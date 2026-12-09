@@ -32,6 +32,9 @@ export const useCommunityReports = (params: ReportQueryParams = {}, enabled = tr
     queryKey: communityKeys.reports(params),
     queryFn: () => communityService.getReports(params),
     enabled,
+    //* likes, comments and reports change from the app all the time: always refetch
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   })
 
 export const useCommunityPost = (postId: string) =>
@@ -39,6 +42,9 @@ export const useCommunityPost = (postId: string) =>
     queryKey: communityKeys.post(postId),
     queryFn: () => communityService.getPost(postId),
     enabled: Boolean(postId),
+    //* likes, comments and reports change from the app all the time: always refetch
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   })
 
 export const useCreateCommunity = () => {
@@ -102,6 +108,9 @@ export const useCommunityPosts = (id: string, params: CommunitySubListParams = {
     queryKey: communityKeys.posts(id, params),
     queryFn: () => communityService.getPosts(id, params),
     enabled: Boolean(id) && enabled,
+    //* likes, comments and reports change from the app all the time: always refetch
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   })
 
 export const useCommunityDrives = (id: string, params: CommunitySubListParams = {}, enabled = true) =>
@@ -127,6 +136,17 @@ export const useUpdateCommunityStatus = () => {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: CommunityStatusPayload }) =>
       communityService.updateStatus(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: communityKeys.all })
+    },
+  })
+}
+
+export const useReviewPendingChanges = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, action, note }: { id: string; action: "approve" | "reject"; note?: string }) =>
+      communityService.reviewPendingChanges(id, action, note),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: communityKeys.all })
     },

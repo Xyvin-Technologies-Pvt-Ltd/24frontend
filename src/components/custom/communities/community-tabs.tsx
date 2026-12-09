@@ -420,9 +420,13 @@ export function CommunityPostsTab({ communityId, success, showError }: { communi
                     )}
                   </td>
                   <td className={tdClass}>
-                    {post.tag ? <span className="rounded-full bg-[#E6F8ED] px-2 py-0.5 text-[11px] text-[#2AA65A]">{post.tag}</span> : "—"}
+                    {post.tag || post.is_green_keralam ? (
+                      <span className="rounded-full bg-[#E6F8ED] px-2 py-0.5 text-[11px] text-[#2AA65A]">{post.tag || "Green Keralam"}</span>
+                    ) : (
+                      "—"
+                    )}
                   </td>
-                  <td className={tdClass}>{post.like_count} · {post.comment_count}</td>
+                  <td className={tdClass}>{post.like_count ?? 0} · {post.comment_count ?? 0}</td>
                   <td className={tdClass}><PostStatusPill status={post.status} /></td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex items-center justify-end gap-1">

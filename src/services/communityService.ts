@@ -80,6 +80,15 @@ export const communityService = {
     return response.data
   },
 
+  reviewPendingChanges: async (
+    id: string,
+    action: "approve" | "reject",
+    note?: string
+  ): Promise<ApiResponse<Community>> => {
+    const response = await api.put(`/community/admin/${id}/pending-changes`, { action, note })
+    return response.data
+  },
+
   deleteCommunity: async (id: string): Promise<ApiResponse<undefined>> => {
     const response = await api.delete(`/community/admin/${id}`)
     return response.data
