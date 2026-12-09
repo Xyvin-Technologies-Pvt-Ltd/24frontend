@@ -171,12 +171,16 @@ export function CommunityRequestView() {
                   value={[community.local_body, community.district?.name || community.region].filter(Boolean).join(", ")}
                 />
                 <DetailItem icon={<Globe2 className="h-3.5 w-3.5" />} label="Country" value={community.country} />
-                <DetailItem icon={<Phone className="h-3.5 w-3.5" />} label="Phone" value={community.phone} />
-                <DetailItem icon={<Mail className="h-3.5 w-3.5" />} label="Email" value={community.email} />
+                <DetailItem icon={<Phone className="h-3.5 w-3.5" />} label="Phone" value={community.phone || registeredBy?.phone} />
+                <DetailItem icon={<Mail className="h-3.5 w-3.5" />} label="Email" value={community.email || registeredBy?.email} />
                 <DetailItem
                   icon={<Users className="h-3.5 w-3.5" />}
-                  label="Expected members"
-                  value={community.approx_members ? `About ${community.approx_members} members` : ""}
+                  label="Invited members"
+                  value={
+                    community.invited_members?.length
+                      ? `${community.invited_members.length} ${community.invited_members.length === 1 ? "member" : "members"}`
+                      : ""
+                  }
                 />
                 <DetailItem icon={<MapPin className="h-3.5 w-3.5" />} label="Address" value={community.address} />
                 <DetailItem
