@@ -178,4 +178,15 @@ export const greenKeralaService = {
     const response = await api.put("/green-kerala/admin/tiers", { tiers })
     return response.data
   },
+
+  // Program visibility (on / off)
+  getProgramStatus: async (): Promise<ApiResponse<{ enabled: boolean }>> => {
+    const response = await api.get("/green-kerala/admin/status")
+    return response.data
+  },
+
+  updateProgramStatus: async (enabled: boolean): Promise<ApiResponse<{ enabled: boolean }>> => {
+    const response = await api.put("/green-kerala/admin/status", { enabled })
+    return response.data
+  },
 }

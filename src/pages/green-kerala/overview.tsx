@@ -4,11 +4,18 @@ import { Award, ChevronRight, ImageIcon, Loader2, Plus, Trash2, X } from "lucide
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { TopBar } from "@/components/custom/top-bar"
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 import { ToastContainer } from "@/components/ui/toast"
 import { BreadcrumbTrail, Panel, StatTile, fieldClass, getErrorMessage } from "@/components/custom/shared"
 import { organiserName } from "@/components/custom/greenKerala/drive-status"
 import { useToast } from "@/hooks/useToast"
-import { useBadgeTiers, useGreenOverview, useUpdateBadgeTiers } from "@/hooks/useGreenKerala"
+import {
+  useBadgeTiers,
+  useGreenOverview,
+  useGreenProgramStatus,
+  useUpdateBadgeTiers,
+  useUpdateGreenProgramStatus,
+} from "@/hooks/useGreenKerala"
 import type { BadgeTier } from "@/types/green-kerala"
 
 export function GreenKeralaOverviewPage() {
@@ -17,6 +24,9 @@ export function GreenKeralaOverviewPage() {
   const { data, isLoading } = useGreenOverview()
   const { data: tiersResponse } = useBadgeTiers()
   const updateTiersMutation = useUpdateBadgeTiers()
+  const { data: statusResponse, isLoading: isStatusLoading } = useGreenProgramStatus()
+  const updateStatusMutation = useUpdateGreenProgramStatus()
+  const programEnabled = statusResponse?.data?.enabled ?? true
 
   const [isTiersOpen, setIsTiersOpen] = useState(false)
   const [tierDrafts, setTierDrafts] = useState<BadgeTier[]>([])
@@ -43,6 +53,15 @@ export function GreenKeralaOverviewPage() {
       showError("Save failed", getErrorMessage(err, "Unable to update badge tiers."))
     }
   }
+
+  const handleToggleProgram = async (checked: boolean) => {
+    try {
+      await updateStatusMutation.mutateAsync(checked)
+      success(checked ? "Clean Green Keralam enabled" : "Clean Green Keralam disabled")
+    } catch (err) {
+      showError("Update failed", getErrorMessage(err, "Unable to update program status."))
+    }
+  }
   const overview = data?.data
   const months = overview?.drives_per_month || []
   const current = months[months.length - 1]
@@ -55,6 +74,17 @@ export function GreenKeralaOverviewPage() {
         <div className="mb-5 flex items-center justify-between">
           <BreadcrumbTrail items={[{ label: "Clean Green Keralam" }, { label: "Overview" }]} />
           <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5 rounded-full border border-gray-200 bg-white px-3.5 py-1.5">
+              <span className="text-xs font-medium text-[#161616]">
+                {programEnabled ? "Program On" : "Program Off"}
+              </span>
+              <Switch
+                checked={programEnabled}
+                disabled={isStatusLoading || updateStatusMutation.isPending}
+                onCheckedChange={handleToggleProgram}
+                aria-label="Toggle Clean Green Keralam program"
+              />
+            </div>
             <Button
               variant="outline"
               onClick={() => setIsTiersOpen(true)}

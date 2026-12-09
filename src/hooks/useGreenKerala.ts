@@ -26,6 +26,7 @@ export const greenKeralaKeys = {
   kit: () => [...greenKeralaKeys.all, "kit"] as const,
   kitFile: (id: string) => [...greenKeralaKeys.kit(), id] as const,
   tiers: () => [...greenKeralaKeys.all, "tiers"] as const,
+  status: () => [...greenKeralaKeys.all, "status"] as const,
 }
 
 export const useGreenOverview = () =>
@@ -237,6 +238,22 @@ export const useUpdateBadgeTiers = () => {
     mutationFn: (tiers: BadgeTier[]) => greenKeralaService.updateTiers(tiers),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: greenKeralaKeys.tiers() })
+    },
+  })
+}
+
+export const useGreenProgramStatus = () =>
+  useQuery({
+    queryKey: greenKeralaKeys.status(),
+    queryFn: () => greenKeralaService.getProgramStatus(),
+  })
+
+export const useUpdateGreenProgramStatus = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (enabled: boolean) => greenKeralaService.updateProgramStatus(enabled),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: greenKeralaKeys.status() })
     },
   })
 }
