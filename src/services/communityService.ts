@@ -102,6 +102,16 @@ export const communityService = {
     return response.data
   },
 
+  //* private community join requests: approve → member, reject → request closed
+  reviewJoinRequest: async (
+    id: string,
+    memberId: string,
+    action: "approve" | "reject"
+  ): Promise<ApiResponse<{ _id: string; status: string; member_count: number }>> => {
+    const response = await api.put(`/community/admin/${id}/join-requests/${memberId}`, { action })
+    return response.data
+  },
+
   updateMember: async (
     id: string,
     memberId: string,
