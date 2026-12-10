@@ -163,6 +163,17 @@ export const useDeleteCommunity = () => {
   })
 }
 
+export const useReviewJoinRequest = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, memberId, action }: { id: string; memberId: string; action: "approve" | "reject" }) =>
+      communityService.reviewJoinRequest(id, memberId, action),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: communityKeys.all })
+    },
+  })
+}
+
 export const useUpdateCommunityMember = () => {
   const queryClient = useQueryClient()
   return useMutation({

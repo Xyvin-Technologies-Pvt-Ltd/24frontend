@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import {
   Archive,
   CalendarCheck,
+  Check,
   Globe2,
   Download,
   Eye,
@@ -21,6 +22,7 @@ import {
   User,
   UserMinus,
   Users,
+  X,
 } from "lucide-react"
 import { DropdownMenu, DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { ConfirmationModal } from "@/components/custom/confirmation-modal"
@@ -32,6 +34,7 @@ import {
   TablePagination,
   TableToolbar,
   formatMonthYear,
+  formatSubmitted,
   getErrorMessage,
   tdClass,
   thClass,
@@ -43,6 +46,7 @@ import {
   useCommunityDrives,
   useCommunityMembers,
   useCommunityPosts,
+  useReviewJoinRequest,
   useUpdateCommunity,
   useUpdateCommunityMember,
   useUpdateCommunityPost,
@@ -348,6 +352,113 @@ export function CommunityMembersTab({ communityId, success, showError }: { commu
         message={`Remove ${removing?.user.name} from this community?`}
         confirmText={memberMutation.isPending ? "Removing..." : "Remove"}
         disabled={memberMutation.isPending}
+      />
+    </div>
+  )
+}
+
+// -----------------------------------------------------------------------------
+// Join requests (private communities)
+// -----------------------------------------------------------------------------
+
+export function CommunityJoinRequestsTab({ communityId, success, showError }: { communityId: string } & ToastFns) {
+  const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(10)
+  const [rejecting, setRejecting] = useState<CommunityMember | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const deferredSearch = useDeferredValue(search)
+
+  const { data, isLoading } = useCommunityMembers(communityId, {
+    status: "pending",
+    page_no: page,
+    limit: rowsPerPage,
+    ...(deferredSearch.trim() ? { search: deferredSearch.trim() } : {}),
+  })
+  const reviewMutation = useReviewJoinRequest()
+  const requests = data?.data || []
+
+  const review = async (request: CommunityMember, action: "approve" | "reject") => {
+    setBusyId(request._id)
+    try {
+      await reviewMutation.mutateAsync({ id: communityId, memberId: request._id, action })
+      if (action === "approve") success("Request approved", `${request.user.name} is now a member.`)
+      else success("Request rejected", `${request.user.name}'s join request was rejected.`)
+      setRejecting(null)
+    } catch (err) {
+      showError("Action failed", getErrorMessage(err, "Unable to update the join request."))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <div className="-mx-6">
+      <TableToolbar search={search} onSearchChange={(v) => { setSearch(v); setPage(1) }} placeholder="Search requests" />
+      <p className="px-6 pt-1 text-xs text-[#737373]">
+        This is a private community. People who tap Join in the app wait here until they are approved, here or by the community's admins in the app.
+      </p>
+      <div className="overflow-x-auto px-2 pt-2">
+        <table className="w-full min-w-[640px]">
+          <thead>
+            <tr className="border-b border-[#F1F1F1]">
+              <th className={thClass}>Person</th>
+              <th className={thClass}>Phone</th>
+              <th className={thClass}>Requested</th>
+              <th className={`${thClass} text-right`}>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              <EmptyRow colSpan={4}>Loading join requests...</EmptyRow>
+            ) : requests.length === 0 ? (
+              <EmptyRow colSpan={4}>No join requests waiting.</EmptyRow>
+            ) : (
+              requests.map((request) => (
+                <tr key={request._id} className="border-b border-[#F5F5F5] last:border-0">
+                  <td className={tdClass}>
+                    <div className="flex items-center gap-3">
+                      <InitialsBadge name={request.user.name} image={request.user.image} size="sm" rounded="circle" soft />
+                      <span className="font-medium text-[#161616]">{request.user.name}</span>
+                    </div>
+                  </td>
+                  <td className={tdClass}>{request.user.phone || "—"}</td>
+                  <td className={tdClass}>{formatSubmitted(request.requested_at)}</td>
+                  <td className={`${tdClass} text-right`}>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        onClick={() => setRejecting(request)}
+                        disabled={busyId === request._id}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#E5E5E5] px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        <X className="h-3.5 w-3.5" /> Reject
+                      </button>
+                      <button
+                        onClick={() => review(request, "approve")}
+                        disabled={busyId === request._id}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#161616] px-3 py-1 text-xs font-medium text-white hover:bg-black disabled:opacity-50"
+                      >
+                        {busyId === request._id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                        Approve
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      <TablePagination page={page} rowsPerPage={rowsPerPage} totalCount={data?.total_count || 0} onPageChange={setPage} onRowsPerPageChange={setRowsPerPage} />
+
+      <ConfirmationModal
+        isOpen={Boolean(rejecting)}
+        onClose={() => setRejecting(null)}
+        onConfirm={() => rejecting && review(rejecting, "reject")}
+        title="Reject join request"
+        message={rejecting ? `${rejecting.user.name} won't be added to this community. They can send a new request later.` : ""}
+        confirmText={reviewMutation.isPending ? "Rejecting..." : "Reject"}
+        disabled={reviewMutation.isPending}
       />
     </div>
   )
