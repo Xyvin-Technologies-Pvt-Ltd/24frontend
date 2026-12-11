@@ -36,6 +36,7 @@ const permissionsList = [
   // { id: "associations_management", name: "Associations" }, // Associations module is hidden for now
   { id: "communities_management", name: "Communities" },
   { id: "green_kerala_management", name: "Clean Green Keralam" },
+  { id: "home_promo_management", name: "Home Promotion Box" },
   { id: "app_settings_management", name: "Application Settings" },
 ]
 
