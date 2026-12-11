@@ -24,9 +24,10 @@ import { ApplicationSettingsPage } from "@/pages/settings/app-settings"
 import { JobProvidersPage } from "@/pages/job-providers"
 // import { AssociationsPage } from "@/pages/associations" // Associations module is hidden for now
 import { CommunitiesPage } from "@/pages/communities"
+import { HomePromoPage } from "@/pages/home-promo"
 import { GreenKeralaPage } from "@/pages/green-kerala"
 
-type Page = "dashboard" | "user-management" | "user-profile" | "job-providers" | "associations" | "communities" | "green-kerala" | "green-kerala-overview" | "green-kerala-drives" | "green-kerala-spot-reports" | "green-kerala-kit" | "content-management" | "events" | "promotions" | "resources" | "campaigns" | "notifications" | "surveys" | "voting" | "financial-programmes" | "feed-management" | "feedback" | "levels" | "approvals" | "approval-posts" | "approval-campaigns" | "approval-jobs" | "settings" | "role-management" | "admin-management" | "app-settings"
+type Page = "dashboard" | "user-management" | "user-profile" | "job-providers" | "associations" | "communities" | "home-promo" | "green-kerala" | "green-kerala-overview" | "green-kerala-drives" | "green-kerala-spot-reports" | "green-kerala-kit" | "content-management" | "events" | "promotions" | "resources" | "campaigns" | "notifications" | "surveys" | "voting" | "financial-programmes" | "feed-management" | "feedback" | "levels" | "approvals" | "approval-posts" | "approval-campaigns" | "approval-jobs" | "settings" | "role-management" | "admin-management" | "app-settings"
 
 export function AppLayout() {
   const location = useLocation()
@@ -62,6 +63,8 @@ export function AppLayout() {
     //   setCurrentPage('associations')
     } else if (path.startsWith('/communities')) {
       setCurrentPage('communities')
+    } else if (path.startsWith('/home-promo')) {
+      setCurrentPage('home-promo')
     } else if (path.startsWith('/green-kerala/drives') || path.startsWith('/green-kerala/requests')) {
       setCurrentPage('green-kerala-drives')
     } else if (path.startsWith('/green-kerala/spot-reports')) {
@@ -137,6 +140,9 @@ export function AppLayout() {
       case "communities":
         navigate("/communities")
         break
+      case "home-promo":
+        navigate("/home-promo")
+        break
       case "green-kerala":
       case "green-kerala-overview":
         navigate("/green-kerala/overview")
@@ -203,6 +209,7 @@ export function AppLayout() {
           <Route path="/associations" element={<AssociationsPage />} />
           */}
           <Route path="/communities/*" element={<CommunitiesPage />} />
+          <Route path="/home-promo" element={<HomePromoPage />} />
           <Route path="/green-kerala/*" element={<GreenKeralaPage />} />
           <Route path="/feed-management" element={<FeedManagementPage />} />
           <Route path="/feedback" element={<FeedbackPage />} />

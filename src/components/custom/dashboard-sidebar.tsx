@@ -15,9 +15,10 @@ import {
   // Building2, // Associations module is hidden for now
   UsersRound,
   Leaf,
+  Megaphone,
 } from "lucide-react"
 
-type Page = "dashboard" | "user-management" | "user-profile" | "job-providers" | "associations" | "communities" | "green-kerala" | "green-kerala-overview" | "green-kerala-drives" | "green-kerala-spot-reports" | "green-kerala-kit" | "content-management" | "events" | "promotions" | "resources" | "campaigns" | "notifications" | "surveys" | "voting" | "financial-programmes" | "feed-management" | "feedback" | "levels" | "approvals" | "approval-posts" | "approval-campaigns" | "approval-jobs" | "settings" | "role-management" | "admin-management" | "app-settings"
+type Page = "dashboard" | "user-management" | "user-profile" | "job-providers" | "associations" | "communities" | "home-promo" | "green-kerala" | "green-kerala-overview" | "green-kerala-drives" | "green-kerala-spot-reports" | "green-kerala-kit" | "content-management" | "events" | "promotions" | "resources" | "campaigns" | "notifications" | "surveys" | "voting" | "financial-programmes" | "feed-management" | "feedback" | "levels" | "approvals" | "approval-posts" | "approval-campaigns" | "approval-jobs" | "settings" | "role-management" | "admin-management" | "app-settings"
 
 interface DashboardSidebarProps {
   currentPage?: Page
@@ -137,6 +138,7 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
   // const showAssociations = hasPermission("associations_management") // Associations module is hidden for now
   const showCommunities = hasPermission("communities_management")
   const showGreenKerala = hasPermission("green_kerala_management")
+  const showHomePromo = hasPermission("home_promo_management")
   const showFeedManagement = hasPermission("feed_management")
   const showLevels = hasPermission("levels_management")
   const showPostApprovals = hasPermission("post_approvals")
@@ -294,6 +296,15 @@ export function DashboardSidebar({ currentPage = "dashboard", onPageChange }: Da
             label="Communities"
             variant={currentPage === "communities" ? "active" : "default"}
             onClick={() => handleNavigation("communities")}
+          />
+        )}
+
+        {showHomePromo && (
+          <NavigationItem
+            icon={<Megaphone className="w-6 h-6 text-gray-800" />}
+            label="Home Promotion Box"
+            variant={currentPage === "home-promo" ? "active" : "default"}
+            onClick={() => handleNavigation("home-promo")}
           />
         )}
 
