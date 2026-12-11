@@ -118,6 +118,8 @@ export interface Community {
   registered_by?: CommunityUserRef | null
   registered_by_role?: string
   member_count: number
+  //* private communities: people waiting for approval to join
+  pending_join_requests?: number
   post_count: number
   drive_count: number
   is_green_partner: boolean
@@ -140,6 +142,8 @@ export interface CommunityMember {
   status: 'pending' | 'active' | 'removed'
   drives_attended: number
   joined_at: string
+  //* join requests only: when the request was sent
+  requested_at?: string
   user: CommunityUserRef
 }
 
@@ -220,6 +224,8 @@ export interface CommunitySubListParams {
   page_no?: number
   limit?: number
   search?: string
+  //* members list only: "pending" lists join requests
+  status?: 'pending'
 }
 
 export interface CommunityFormData {

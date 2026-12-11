@@ -15,13 +15,19 @@ import {
 } from "@/components/custom/shared"
 import { CommunityStatusPill, CommunityTypeBadge, GreenPartnerPill } from "./community-status"
 import { SuspendCommunityModal } from "./moderation-modals"
-import { CommunityDrivesTab, CommunityMembersTab, CommunityOverviewTab, CommunityPostsTab } from "./community-tabs"
+import {
+  CommunityDrivesTab,
+  CommunityJoinRequestsTab,
+  CommunityMembersTab,
+  CommunityOverviewTab,
+  CommunityPostsTab,
+} from "./community-tabs"
 import { useToast } from "@/hooks/useToast"
 import { useCommunity, useReviewPendingChanges, useUpdateCommunity, useUpdateCommunityStatus } from "@/hooks/useCommunities"
 import { uploadService } from "@/services/uploadService"
 import { cn } from "@/lib/utils"
 
-type DetailTab = "overview" | "members" | "posts" | "drives"
+type DetailTab = "overview" | "members" | "requests" | "posts" | "drives"
 
 export function CommunityView() {
   const { communityId = "" } = useParams<{ communityId: string }>()
@@ -206,6 +212,10 @@ export function CommunityView() {
                 tabs={[
                   { value: "overview", label: "Overview" },
                   { value: "members", label: "Members", count: community.member_count },
+                  //* private communities: people waiting for approval (also shown if some are left from when it was private)
+                  ...(community.who_can_join !== "anyone" || (community.pending_join_requests || 0) > 0
+                    ? [{ value: "requests" as const, label: "Join requests", count: community.pending_join_requests || 0 }]
+                    : []),
                   { value: "posts", label: "Posts", count: community.post_count },
                   { value: "drives", label: "Drives", count: community.drive_count },
                 ]}
@@ -213,6 +223,7 @@ export function CommunityView() {
 
               {tab === "overview" && <CommunityOverviewTab community={community} success={success} showError={showError} />}
               {tab === "members" && <CommunityMembersTab communityId={community._id} success={success} showError={showError} />}
+              {tab === "requests" && <CommunityJoinRequestsTab communityId={community._id} success={success} showError={showError} />}
               {tab === "posts" && <CommunityPostsTab communityId={community._id} success={success} showError={showError} />}
               {tab === "drives" && <CommunityDrivesTab communityId={community._id} success={success} showError={showError} />}
             </Panel>
