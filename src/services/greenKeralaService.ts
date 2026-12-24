@@ -59,6 +59,7 @@ export const greenKeralaService = {
         people_checked_in?: number
         volunteer_note?: string
       }
+      manual_counts?: { registered?: number | null; checked_in?: number | null }
     }
   ): Promise<ApiResponse<GreenDrive>> => {
     const response = await api.put(`/green-kerala/admin/drives/${id}`, data)
