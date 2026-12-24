@@ -105,6 +105,7 @@ export const useUpdateDrive = () => {
           people_checked_in?: number
           volunteer_note?: string
         }
+        manual_counts?: { registered?: number | null; checked_in?: number | null }
       }
     }) => greenKeralaService.updateDrive(id, data),
     onSuccess: invalidate,
