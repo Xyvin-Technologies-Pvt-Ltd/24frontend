@@ -264,6 +264,8 @@ export function DriveView() {
   const { toasts, removeToast, success, error: showError } = useToast()
   const [tab, setTab] = useState<DriveTab>("participants")
   const [resultsModalMode, setResultsModalMode] = useState<"complete" | "edit" | null>(null)
+  const [registeredInput, setRegisteredInput] = useState("")
+  const [checkedInInput, setCheckedInInput] = useState("")
   const [bagsInput, setBagsInput] = useState("")
   const [areaInput, setAreaInput] = useState("")
   const [noteInput, setNoteInput] = useState("")
@@ -275,6 +277,8 @@ export function DriveView() {
   const coverPhoto = drive?.photos?.find((p) => p.type === "after" || p.type === "gallery")?.url || drive?.photos?.[0]?.url
 
   const openResultsModal = (mode: "complete" | "edit") => {
+    setRegisteredInput(String(drive?.registered_count ?? 0))
+    setCheckedInInput(String(drive?.checked_in_count ?? 0))
     setBagsInput(drive?.results?.bags_collected != null ? String(drive.results.bags_collected) : "")
     setAreaInput(drive?.results?.area_cleared || "")
     setNoteInput(drive?.results?.volunteer_note || "")
@@ -282,22 +286,45 @@ export function DriveView() {
   }
 
   const submitResultsModal = async () => {
-    if (!resultsModalMode) return
+    if (!resultsModalMode || !drive) return
+    // A blank count goes back to the automatic participant count
+    const registered = registeredInput.trim() === "" ? null : Number(registeredInput.trim())
+    const checkedIn = checkedInInput.trim() === "" ? null : Number(checkedInInput.trim())
+    for (const [label, count] of [["Registered", registered], ["Checked in", checkedIn]] as const) {
+      if (count !== null && (!Number.isInteger(count) || count < 0)) {
+        showError("Invalid value", `${label} must be a whole number (0 or more).`)
+        return
+      }
+    }
     const parsedBags = bagsInput.trim() === "" ? 0 : Number(bagsInput.trim())
     if (!Number.isFinite(parsedBags) || parsedBags < 0 || !Number.isInteger(parsedBags)) {
       showError("Invalid value", "Bags of waste must be a whole number (0 or more).")
       return
     }
+    const results = {
+      bags_collected: parsedBags,
+      area_cleared: areaInput.trim(),
+      volunteer_note: noteInput.trim(),
+    }
+    // Only send counts that were edited, so untouched ones keep updating automatically
+    const manualCounts = {
+      ...(registered !== drive.registered_count ? { registered } : {}),
+      ...(checkedIn !== drive.checked_in_count ? { checked_in: checkedIn } : {}),
+    }
+    const countsChanged = Object.keys(manualCounts).length > 0
+    const resultsChanged =
+      results.bags_collected !== (drive.results?.bags_collected ?? 0) ||
+      results.area_cleared !== (drive.results?.area_cleared ?? "") ||
+      results.volunteer_note !== (drive.results?.volunteer_note ?? "")
+    // Sending results publishes them in the app, so a counts-only edit leaves them out
+    const sendResults = resultsModalMode === "complete" || resultsChanged || !countsChanged
     try {
       await updateMutation.mutateAsync({
         id: driveId,
         data: {
           ...(resultsModalMode === "complete" ? { status: "completed" as const } : {}),
-          results: {
-            bags_collected: parsedBags,
-            area_cleared: areaInput.trim(),
-            volunteer_note: noteInput.trim(),
-          },
+          ...(sendResults ? { results } : {}),
+          ...(countsChanged ? { manual_counts: manualCounts } : {}),
         },
       })
       success(resultsModalMode === "complete" ? "Drive marked as completed" : "Drive results updated")
@@ -451,12 +478,19 @@ export function DriveView() {
                     </div>
                   </>
                 )}
+                {drive.results?.volunteer_note && (
+                  <div className="min-w-40 max-w-sm rounded-xl border border-[#ECECEC] px-4 py-3">
+                    <p
+                      className={`whitespace-pre-line break-words text-[#161616] ${
+                        drive.results.volunteer_note.length <= 12 ? "text-xl font-semibold" : "text-xs font-medium"
+                      }`}
+                    >
+                      {drive.results.volunteer_note}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#9C9C9C]">note for volunteers</p>
+                  </div>
+                )}
               </div>
-              {drive.results?.volunteer_note && (
-                <p className="mt-3 rounded-xl bg-[#F5F5F5] px-4 py-3 text-xs italic text-[#303030]">
-                  “{drive.results.volunteer_note}”
-                </p>
-              )}
             </div>
 
             {drive.report_url && (
@@ -497,17 +531,46 @@ export function DriveView() {
 
       {resultsModalMode && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+          <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="text-lg font-semibold text-gray-900">
               {resultsModalMode === "complete" ? "Mark drive as completed" : "Update drive results"}
             </h2>
             <p className="mt-1 text-xs text-[#6B7076]">
               {resultsModalMode === "complete"
                 ? `Close "${drive?.name}" with ${drive?.checked_in_count ?? 0} volunteers checked in.`
-                : `Update impact metrics for "${drive?.name}".`}
+                : `Update counts and impact metrics for "${drive?.name}".`}
             </p>
 
             <div className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#161616]">Registered</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    className={fieldClass}
+                    placeholder="Automatic"
+                    value={registeredInput}
+                    onChange={(e) => setRegisteredInput(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#161616]">Checked in</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    className={fieldClass}
+                    placeholder="Automatic"
+                    value={checkedInInput}
+                    onChange={(e) => setCheckedInInput(e.target.value)}
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-[#9C9C9C]">
+                An edited count stays fixed. Clear the field to go back to the automatic count.
+              </p>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#161616]">Bags of waste</label>
                 <input
