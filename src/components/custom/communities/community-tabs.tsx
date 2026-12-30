@@ -2,6 +2,7 @@ import { useDeferredValue, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import {
   Archive,
+  BadgeCheck,
   CalendarCheck,
   Check,
   Globe2,
@@ -270,7 +271,12 @@ export function CommunityMembersTab({ communityId, success, showError }: { commu
                   <td className={tdClass}>
                     <div className="flex items-center gap-3">
                       <InitialsBadge name={member.user.name} image={member.user.image} size="sm" rounded="circle" soft />
-                      <span className="font-medium text-[#161616]">{member.user.name}</span>
+                      <span className="font-medium text-[#161616] inline-flex items-center gap-1">
+                        {member.user.name}
+                        {member.user.is_verified && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        )}
+                      </span>
                     </div>
                   </td>
                   <td className={tdClass}><MemberRolePill role={member.role} isCreator={member.is_creator} /></td>
@@ -329,7 +335,12 @@ export function CommunityMembersTab({ communityId, success, showError }: { commu
             <div className="mb-4 flex items-center gap-3">
               <InitialsBadge name={viewing.user.name} image={viewing.user.image} size="lg" rounded="circle" soft />
               <div>
-                <p className="text-sm font-semibold text-[#161616]">{viewing.user.name}</p>
+                <p className="text-sm font-semibold text-[#161616] inline-flex items-center gap-1">
+                  {viewing.user.name}
+                  {viewing.user.is_verified && (
+                    <BadgeCheck className="w-4 h-4 text-blue-600 shrink-0" />
+                  )}
+                </p>
                 <MemberRolePill role={viewing.role} isCreator={viewing.is_creator} />
               </div>
             </div>
@@ -419,7 +430,12 @@ export function CommunityJoinRequestsTab({ communityId, success, showError }: { 
                   <td className={tdClass}>
                     <div className="flex items-center gap-3">
                       <InitialsBadge name={request.user.name} image={request.user.image} size="sm" rounded="circle" soft />
-                      <span className="font-medium text-[#161616]">{request.user.name}</span>
+                      <span className="font-medium text-[#161616] inline-flex items-center gap-1">
+                        {request.user.name}
+                        {request.user.is_verified && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        )}
+                      </span>
                     </div>
                   </td>
                   <td className={tdClass}>{request.user.phone || "—"}</td>
@@ -521,7 +537,12 @@ export function CommunityPostsTab({ communityId, success, showError }: { communi
                   <td className={tdClass}>
                     <div className="flex items-center gap-3">
                       <InitialsBadge name={post.author?.name || "?"} image={post.author?.image} size="sm" rounded="circle" soft />
-                      <span className="font-medium text-[#161616]">{post.author?.name || "—"}</span>
+                      <span className="font-medium text-[#161616] inline-flex items-center gap-1">
+                        {post.author?.name || "—"}
+                        {post.author?.is_verified && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        )}
+                      </span>
                     </div>
                   </td>
                   <td className={`${tdClass} max-w-[260px] truncate`}>{post.caption || "—"}</td>

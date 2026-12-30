@@ -17,6 +17,7 @@ import {
   ChevronRight,
   SlidersHorizontal,
   X,
+  BadgeCheck,
   // TrendingUp,
   // TrendingDown,
 } from 'lucide-react'
@@ -307,8 +308,11 @@ export function PostsApprovalPage() {
                         }`}
                     >
                       <td className="py-4 px-6 whitespace-nowrap">
-                        <div className="text-gray-900 text-sm font-medium">
-                          {post.author?.name || 'Unknown User'}
+                        <div className="inline-flex items-center gap-1.5 text-gray-900 text-sm font-medium">
+                          <span>{post.author?.name || 'Unknown User'}</span>
+                          {post.author?.is_verified && (
+                            <BadgeCheck className="w-4 h-4 text-blue-600 shrink-0" />
+                          )}
                         </div>
                       </td>
                       <td className="py-4 px-6 max-w-xs">

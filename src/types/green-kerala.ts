@@ -41,6 +41,7 @@ export interface GreenUserRef {
   name: string
   phone?: string
   image?: string
+  is_verified?: boolean
 }
 
 export interface DrivePhoto {

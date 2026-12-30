@@ -1,6 +1,6 @@
 import { useDeferredValue, useRef, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import { CalendarDays, CheckCircle2, Download, Eye, ImageIcon, Loader2, MapPin, PenLine, Trash2, Upload } from "lucide-react"
+import { BadgeCheck, CalendarDays, CheckCircle2, Download, Eye, ImageIcon, Loader2, MapPin, PenLine, Trash2, Upload } from "lucide-react"
 import { TopBar } from "@/components/custom/top-bar"
 import { Button } from "@/components/ui/button"
 import { ConfirmationModal } from "@/components/custom/confirmation-modal"
@@ -108,7 +108,12 @@ function ParticipantsTab({ drive, onError }: { drive: GreenDrive; onError: (titl
                   <td className={tdClass}>
                     <div className="flex items-center gap-3">
                       <InitialsBadge name={p.user.name} image={p.user.image} size="sm" rounded="circle" soft />
-                      <span className="font-medium text-[#161616]">{p.user.name}</span>
+                      <span className="font-medium text-[#161616] inline-flex items-center gap-1">
+                        {p.user.name}
+                        {p.user.is_verified && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        )}
+                      </span>
                     </div>
                   </td>
                   <td className={tdClass}>{p.joining_count} {p.joining_count === 1 ? "person" : "people"}</td>

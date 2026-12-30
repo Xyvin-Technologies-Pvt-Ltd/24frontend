@@ -5,6 +5,7 @@ export interface Post {
     author: {
         name: string;
         image?: string;
+        is_verified?: boolean;
         district?: { _id: string; name: string } | string;
     } | null;
     content: string;
@@ -90,6 +91,7 @@ export interface FeedLeaderboardCreator {
     _id: string;
     name: string;
     image?: string;
+    is_verified?: boolean;
     district?: { _id: string; name: string } | string;
   } | null;
   post_count: number;
@@ -114,7 +116,7 @@ export interface FeedReport {
   reason: string;
   report_type: "Feeds" | "User" | "Message";
   report_by: string;
-  reported_by?: { _id: string; name: string; image?: string } | null;
+  reported_by?: { _id: string; name: string; image?: string; is_verified?: boolean } | null;
   target_id?: string | null;
   feed?: Post | null;
   createdAt: string;

@@ -17,6 +17,7 @@ import {
   Plus,
   Flag,
   CheckCircle2,
+  BadgeCheck,
 } from "lucide-react"
 import { ConfirmationModal } from "@/components/custom/confirmation-modal"
 import { CreateFeedModal } from "@/components/custom/feedManagement/create-feed-modal"
@@ -304,7 +305,12 @@ export function FeedManagementPage() {
                       feeds.map((post) => (
                         <tr key={post._id} className="bg-[#FAFAFA]">
                           <td className="rounded-l-2xl px-3 py-2 text-sm text-[#303030]">
-                            {post.author?.name || "Unknown User"}
+                            <div className="inline-flex items-center gap-1.5">
+                              <span>{post.author?.name || "Unknown User"}</span>
+                              {post.author?.is_verified && (
+                                <BadgeCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                              )}
+                            </div>
                           </td>
                           <td className="max-w-[360px] px-3 py-2 text-sm text-[#303030]">
                             <div className="truncate">{post.content || "-"}</div>
@@ -455,8 +461,11 @@ export function FeedManagementPage() {
                           <p className="text-[28px] font-semibold text-gray-900">
                             {topPost ? (topPost.like_count || 0).toLocaleString() : 0}
                           </p>
-                          <p className="text-[10px] text-gray-500 mt-1 truncate max-w-[150px]">
-                            by {topPost?.author?.name || "Unknown"}
+                          <p className="text-[10px] text-gray-500 mt-1 truncate max-w-[150px] inline-flex items-center gap-1">
+                            <span>by {topPost?.author?.name || "Unknown"}</span>
+                            {topPost?.author?.is_verified && (
+                              <BadgeCheck className="w-3 h-3 text-blue-600 shrink-0" />
+                            )}
                           </p>
                         </div>
                         <div className="p-3 bg-white/60 rounded-xl">
@@ -470,8 +479,11 @@ export function FeedManagementPage() {
                           <p className="text-[28px] font-semibold text-gray-900">
                             {topCreator ? (topCreator.total_likes || 0).toLocaleString() : 0}
                           </p>
-                          <p className="text-[10px] text-gray-500 mt-1 truncate max-w-[150px]">
-                            by {topCreator?.user?.name || "Unknown"}
+                          <p className="text-[10px] text-gray-500 mt-1 truncate max-w-[150px] inline-flex items-center gap-1">
+                            <span>by {topCreator?.user?.name || "Unknown"}</span>
+                            {topCreator?.user?.is_verified && (
+                              <BadgeCheck className="w-3 h-3 text-blue-600 shrink-0" />
+                            )}
                           </p>
                         </div>
                         <div className="p-3 bg-white/60 rounded-xl">
@@ -555,8 +567,11 @@ export function FeedManagementPage() {
                                 )}
                               </div>
                               <div>
-                                <h3 className="font-medium text-sm text-[#161616]">
-                                  {creator.user?.name || "Deleted User"}
+                                <h3 className="font-medium text-sm text-[#161616] inline-flex items-center gap-1">
+                                  <span>{creator.user?.name || "Deleted User"}</span>
+                                  {creator.user?.is_verified && (
+                                    <BadgeCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                  )}
                                 </h3>
                                  <p className="text-xs text-gray-400">
                                    {typeof creator.user?.district === "object"
@@ -621,8 +636,11 @@ export function FeedManagementPage() {
                               </div>
 
                               <div className="min-w-0 flex-1">
-                                <h3 className="font-medium text-sm text-[#161616] truncate">
-                                  {post.author?.name || "Unknown User"}
+                                <h3 className="font-medium text-sm text-[#161616] truncate inline-flex items-center gap-1 max-w-full">
+                                  <span className="truncate">{post.author?.name || "Unknown User"}</span>
+                                  {post.author?.is_verified && (
+                                    <BadgeCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                  )}
                                 </h3>
                                 <p className="text-xs text-gray-500 truncate max-w-[200px]">
                                   {post.content || "No caption"}
@@ -745,7 +763,14 @@ export function FeedManagementPage() {
                               {report.content || "Not Available"}
                             </span>
                           </td>
-                          <td className="px-4 py-3.5">{report.feed?.author?.name || "—"}</td>
+                          <td className="px-4 py-3.5">
+                            <div className="inline-flex items-center gap-1">
+                              <span>{report.feed?.author?.name || "—"}</span>
+                              {report.feed?.author?.is_verified && (
+                                <BadgeCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                              )}
+                            </div>
+                          </td>
                           <td className="max-w-[220px] px-4 py-3.5">
                             <span className="block truncate" title={report.reason}>
                               {report.reason}

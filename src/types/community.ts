@@ -67,6 +67,7 @@ export interface CommunityUserRef {
   phone?: string
   email?: string
   id_number?: string
+  is_verified?: boolean
   createdAt?: string
 }
 

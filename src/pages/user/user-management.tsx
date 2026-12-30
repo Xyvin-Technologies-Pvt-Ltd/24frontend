@@ -88,6 +88,7 @@ export function UserManagementPage() {
   const { data: usersResponse, isLoading, error, refetch } = useUsers(queryParams)
   const { data: userStats, isLoading: statsLoading } = useUserStats()
   const updateUserStatusMutation = useUpdateUserStatus()
+  const listUpdateUserVerificationMutation = useUpdateUserVerification()
 
   // Fetch all districts and campuses for filter dropdowns
   const { data: districtsResponse, isLoading: districtsLoading } = useSimpleDistricts({ status: 'active' })
@@ -238,6 +239,18 @@ export function UserManagementPage() {
       refetch()
     } catch (error) {
       console.error('Failed to update user status:', error)
+    }
+  }
+
+  const handleToggleUserVerification = async (userId: string, currentVerified: boolean) => {
+    try {
+      await listUpdateUserVerificationMutation.mutateAsync({
+        id: userId,
+        verificationData: { is_verified: !currentVerified }
+      })
+      refetch()
+    } catch (error) {
+      console.error('Failed to update user verification:', error)
     }
   }
   const downloadUsersMutation = useDownloadUsers()
@@ -1234,7 +1247,14 @@ export function UserManagementPage() {
                         }`}
                     >
                       <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="font-medium text-gray-900 text-xs">{user.name}</div>
+                        <div className="flex items-center gap-1.5 font-medium text-gray-900 text-xs">
+                          <span>{user.name}</span>
+                          {user.is_verified && (
+                            <span title="Verified user">
+                              <BadgeCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-3 text-gray-600 text-xs whitespace-nowrap">{user.id_number || user._id.slice(-6)}</td>
                       <td className="py-3 px-3 text-gray-600 text-xs whitespace-nowrap">{user.email}</td>
@@ -1271,6 +1291,13 @@ export function UserManagementPage() {
                             >
                               <Edit className="w-4 h-4" />
                               Edit Profile
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="flex items-center gap-2 px-3 py-2 text-sm"
+                              onClick={() => handleToggleUserVerification(user._id, Boolean(user.is_verified))}
+                            >
+                              <BadgeCheck className="w-4 h-4 text-blue-600" />
+                              {user.is_verified ? 'Remove Verification' : 'Verify User'}
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               className="flex items-center gap-2 px-3 py-2 text-sm"
